@@ -1,4 +1,0 @@
-# Optional. Copy to `.dev.vars` to use a different Supabase project on your own computer.
-# Without it, `npm run dev` uses the values in wrangler.jsonc.
-# SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
-# SUPABASE_PUBLISHABLE_KEY=sb_publishable_...

@@ -11,6 +11,8 @@
     "binding": "ASSETS",
     "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"]
   },
+  "workers_dev": false,
+  "routes": [{ "pattern": "wifuexam.nemonit.com", "custom_domain": true }],
   // Daily: keeps the free Supabase project from pausing.
   "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true }
