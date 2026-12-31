@@ -48,3 +48,17 @@ describe("question CSV", () => {
     expect(parseQuestions("question,answer\nQ,a").error).toMatch(/option a, option b/);
   });
 });
+
+describe("names", () => {
+  it("use one spelling, without changing which question a row belongs to", () => {
+    const { rows } = parseQuestions(
+      "question,option a,option b,option c,option d,answer,position name/exam type,company name\n" +
+        "Q,1,2,3,4,a,Assistant programmer,Sonali Bank Ltd.",
+    );
+    expect(rows[0]).toMatchObject({
+      exam_name: "Assistant Programmer",
+      organisation: "Sonali Bank Limited",
+    });
+    expect(rows[0]!.import_key).toContain("sonali bank ltd.|assistant programmer");
+  });
+});

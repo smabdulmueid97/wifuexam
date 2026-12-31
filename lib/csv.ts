@@ -26,6 +26,18 @@ export const REQUIRED_COLUMNS = [
   "answer",
 ] as const;
 
+/** Different spellings of the same company or position, and the one to use. */
+const SAME_NAME = new Map([
+  ["Janata Bank Ltd.", "Janata Bank Limited"],
+  ["Sonali Bank Ltd.", "Sonali Bank Limited"],
+  ["Sonali & Janata Bank Ltd.", "Sonali & Janata Bank"],
+  ["Sonali and Janata Bank", "Sonali & Janata Bank"],
+  ["Assistant programmer", "Assistant Programmer"],
+  ["Assistant Programmer (AP)", "Assistant Programmer"],
+  ["Assistant Network Engineer (ANE)", "Assistant Network Engineer"],
+  ["Sub-Assistant Director (Tech.)", "Sub-Assistant Director (Technical)"],
+]);
+
 /** RFC 4180 parser: quoted fields, escaped quotes, line breaks inside quotes. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -116,8 +128,9 @@ export function parseQuestions(text: string): { rows: ImportRow[]; error: string
       stem,
       options,
       correct_index: correct,
-      exam_name: examName,
-      organisation,
+      // The import key above keeps the file's own spelling, so old uploads still match.
+      exam_name: SAME_NAME.get(examName) ?? examName,
+      organisation: SAME_NAME.get(organisation) ?? organisation,
       year: toInt(get("year"), 1950, 2100),
       page: toInt(get("page number"), 0, 100000),
       number: toInt(get("question number"), 0, 100000),
