@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SITE_NAME } from "@/lib/config";
+import { getSession } from "@/lib/supabase";
+import "@fontsource-variable/inter";
+import "@fontsource/hind-siliguri/400.css";
+import "@fontsource/hind-siliguri/600.css";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: `${SITE_NAME}: job exam MCQ practice`,
+  description: "Take MCQ tests of 10 to 100 marks from past BCS and Bangladesh job exams.",
+  icons: { icon: "/favicon.svg" },
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { supabase, userId } = await getSession();
+  const isAdmin = userId ? (await supabase.rpc("is_admin")).data === true : false;
+  return (
+    <html lang="en">
+      <body>
+        <div className="flex min-h-dvh flex-col">
+          <header className="page flex h-16 items-center gap-5 text-sm">
+            <Link href="/" className="mr-auto text-base font-semibold">
+              {SITE_NAME}
+            </Link>
+            {isAdmin && (
+              <Link href="/admin" className="link">
+                Admin
+              </Link>
+            )}
+            {userId ? (
+              <form method="post" action="/auth/signout">
+                <button className="link">Sign out</button>
+              </form>
+            ) : (
+              <Link href="/login" className="link">
+                Sign in
+              </Link>
+            )}
+          </header>
+          <main className="page flex-1 py-8 sm:py-12">{children}</main>
+          <footer className="page py-8 text-sm muted">
+            Not affiliated with BPSC or any government body.{" "}
+            <Link href="/privacy" className="link">
+              Privacy
+            </Link>
+          </footer>
+        </div>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "govtexam",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./workers/app.ts",
+  "vars": {
+    "SITE_NAME": "GovtExam",
+    // Supabase → Project Settings → API Keys. Both are safe to be public.
+    "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_REPLACE_ME",
+    // Shown on the Privacy page.
+    "CONTACT_EMAIL": "you@example.com",
+  },
+  "ratelimits": [
+    {
+      // Sign-in: 10 tries per minute per visitor.
+      "name": "AUTH_LIMITER",
+      "namespace_id": "4101",
+      "simple": { "limit": 10, "period": 60 },
+    },
+  ],
+  "triggers": {
+    // Daily: keeps the free Supabase project from pausing.
+    "crons": ["0 3 * * *"],
+  },
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+}

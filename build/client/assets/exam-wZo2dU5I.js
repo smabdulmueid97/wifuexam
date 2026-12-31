@@ -1,0 +1,1 @@
+var e={bcs:`BCS`,other:`Other government jobs`,all:`Both`},t=[10,20,30,40,50,60,70,80,90,100];function n(e){return/[\u0980-\u09FF]/.test(e)}function r(e,t){return(t?`কখগঘ`:`ABCD`)[e]??``}function i(e){return`${Math.floor(e/60)}:${String(e%60).padStart(2,`0`)}`}export{r as a,n as i,t as n,i as r,e as t};

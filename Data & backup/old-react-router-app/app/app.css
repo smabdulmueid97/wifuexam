@@ -1,0 +1,41 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource/hind-siliguri/400.css";
+@import "@fontsource/hind-siliguri/600.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", "Hind Siliguri", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-neutral-900 antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-neutral-900;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+}
+
+@utility page {
+  @apply mx-auto w-full max-w-2xl px-5;
+}
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-neutral-900 px-5 font-medium text-white hover:bg-neutral-700 disabled:opacity-40;
+}
+@utility btn-light {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-5 font-medium hover:border-neutral-900 disabled:opacity-40;
+}
+@utility input {
+  @apply block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 focus:border-neutral-900 focus:outline-none;
+}
+@utility link {
+  @apply underline decoration-neutral-300 underline-offset-4 hover:decoration-neutral-900;
+}
+@utility muted {
+  @apply text-neutral-500;
+}
