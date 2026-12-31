@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <clipPath id="bg"><circle cx="64" cy="64" r="62" /></clipPath>
+    <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b1d6e" />
+      <stop offset="1" stop-color="#c084fc" />
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#bg)">
+    <circle cx="64" cy="64" r="62" fill="#fde7ef" />
+    <!-- Back hair -->
+    <path d="M22 132C10 96 14 18 64 16s54 80 42 116Z" fill="#2b2140" stroke="#17111f" stroke-width="2.5" />
+    <!-- Neck and collar -->
+    <path d="M54 94v16l10 9 10-9V94Z" fill="#f6cdbb" />
+    <path d="M30 132c2-14 12-20 24-22l10 11 10-11c12 2 22 8 24 22Z" fill="#fff" stroke="#17111f" stroke-width="2.5" />
+    <path d="m64 121-9 8h18Z" fill="#e11d48" stroke="#17111f" stroke-width="2" />
+    <!-- Face -->
+    <path d="M34 58c0 22 12 38 30 46 18-8 30-24 30-46 0-20-13-30-30-30S34 38 34 58Z" fill="#ffe3d6" stroke="#17111f" stroke-width="2.5" />
+    <!-- Blush -->
+    <ellipse cx="44" cy="84" rx="5.5" ry="2.8" fill="#fb9cae" opacity=".75" />
+    <ellipse cx="84" cy="84" rx="5.5" ry="2.8" fill="#fb9cae" opacity=".75" />
+    <!-- Eyes -->
+    <g id="eye">
+      <ellipse cx="49" cy="71" rx="7" ry="9" fill="#fff" />
+      <ellipse cx="49.5" cy="71.5" rx="5.6" ry="8" fill="url(#iris)" />
+      <ellipse cx="49.5" cy="71" rx="2.4" ry="3.8" fill="#17111f" />
+      <circle cx="47.2" cy="67.6" r="2.2" fill="#fff" />
+      <circle cx="51.8" cy="75.6" r="1.2" fill="#fff" />
+      <path d="M40 68c2-6 14-9 18-1" fill="none" stroke="#17111f" stroke-width="3.4" />
+      <path d="m40 68-3-2" stroke="#17111f" stroke-width="2.4" />
+    </g>
+    <use href="#eye" transform="matrix(-1 0 0 1 128 0)" />
+    <!-- Nose and mouth -->
+    <path d="m64 83-.8 1.6" stroke="#c98b78" stroke-width="1.8" />
+    <path d="M59 91c3 3.4 7 3.4 10 0" fill="none" stroke="#a63a4c" stroke-width="2.4" />
+    <!-- Fringe and side locks -->
+    <path d="M30 98c-6-22-6-50 6-64 8-9 17-12 28-12s20 3 28 12c12 14 12 42 6 64-5-10-8-22-9-36-6-2-10-8-12-16-3 8-7 13-12 16 1-5 1-9 0-13-5 9-14 16-26 18-1 11-4 22-9 31Z" fill="#3a2c57" stroke="#17111f" stroke-width="2.5" />
+    <path d="M42 40c5-7 12-10 21-10" fill="none" stroke="#8d77bd" stroke-width="3.5" />
+    <!-- Ribbon -->
+    <path d="M94 32c-6-9-14-10-16-5s5 9 16 5Zm0 0c10-7 17-5 17 1s-8 7-17-1Z" fill="#f43f5e" stroke="#17111f" stroke-width="2.2" />
+    <circle cx="94" cy="32" r="3.4" fill="#fb7185" stroke="#17111f" stroke-width="2" />
+  </g>
+  <circle cx="64" cy="64" r="62" fill="none" stroke="#17111f" stroke-width="3" />
+</svg>

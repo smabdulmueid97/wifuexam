@@ -8,7 +8,7 @@ export function LoginForm({ next }: { next: string }) {
   const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState("");
   return (
-    <div className="mx-auto max-w-sm py-8">
+    <div>
       <h1 className="mb-6 text-2xl font-semibold">{creating ? "Create an account" : "Sign in"}</h1>
       <form action={action} className="space-y-4">
         <input type="hidden" name="next" value={next} />

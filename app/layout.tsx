@@ -21,7 +21,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <div className="flex min-h-dvh flex-col">
           <header className="page flex h-16 items-center gap-5 text-sm">
-            <Link href="/" className="mr-auto text-base font-semibold">
+            <Link href="/" className="mr-auto flex items-center gap-2.5 text-base font-semibold">
+              <img src="/logo.svg" alt="" width={36} height={36} />
               {SITE_NAME}
             </Link>
             {isAdmin && (
