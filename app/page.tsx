@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { EXAM_TYPES, formatScore, type ExamChoice } from "@/lib/exam";
+import { examTitle, formatScore, POOLS, type ExamChoice, type Paper, type Pool } from "@/lib/exam";
 import { getSession, throwDbError } from "@/lib/supabase";
 import { StartForm } from "./start-form";
 
 interface PastExam {
   id: string;
   exam_type: ExamChoice;
+  organisation: string;
+  exam_name: string;
+  year: number | null;
   marks: number;
   score: number;
   started_at: string;
@@ -19,21 +22,26 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dhaka",
 });
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ pool?: string }> }) {
+  const { pool } = await searchParams;
   const { supabase, userId } = await getSession();
-  const [counts, attempts] = await Promise.all([
-    supabase.rpc("wifu_exam_counts"),
+  const [counts, papers, attempts] = await Promise.all([
+    userId ? null : supabase.rpc("wifu_exam_counts"),
+    userId ? supabase.rpc("wifu_filters") : null,
     userId
       ? supabase
           .from("wifu_attempts")
-          .select("id, exam_type, marks, score, started_at, submitted_at")
+          .select(
+            "id, exam_type, organisation, exam_name, year, marks, score, started_at, submitted_at",
+          )
           .order("started_at", { ascending: false })
           .limit(10)
       : null,
   ]);
-  throwDbError(counts.error);
+  throwDbError(counts?.error ?? null);
+  throwDbError(papers?.error ?? null);
   throwDbError(attempts?.error ?? null);
-  const { bcs, other } = counts.data as { bcs: number; other: number };
+  const { bcs, other } = (counts?.data ?? { bcs: 0, other: 0 }) as { bcs: number; other: number };
   const past = (attempts?.data ?? []) as PastExam[];
 
   return (
@@ -46,7 +54,10 @@ export default async function Home() {
       </p>
 
       {userId ? (
-        <StartForm counts={{ bcs, other, all: bcs + other }} />
+        <StartForm
+          papers={(papers?.data ?? []) as Paper[]}
+          initialPool={pool && pool in POOLS ? (pool as Pool) : "mix"}
+        />
       ) : (
         <div className="mt-8">
           <Link href="/login" className="btn">
@@ -65,7 +76,7 @@ export default async function Home() {
             {past.map((e) => (
               <li key={e.id}>
                 <Link href={`/exam/${e.id}`} className="flex gap-4 py-3 hover:underline">
-                  <span className="flex-1">{EXAM_TYPES[e.exam_type]}</span>
+                  <span className="flex-1">{examTitle(e)}</span>
                   <span className="muted">{dateFormat.format(new Date(e.started_at))}</span>
                   <span className="w-24 text-right font-medium">
                     {e.submitted_at ? `${formatScore(e.score)} / ${e.marks}` : "Continue"}

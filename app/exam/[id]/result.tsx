@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { EXAM_TYPES, formatScore, hasBangla, optionLetter, type Exam } from "@/lib/exam";
+import { ReviewedQuestion } from "@/components/reviewed-question";
+import { examTitle, formatScore, type Exam } from "@/lib/exam";
 
 export function Result({ exam }: { exam: Exam }) {
   const [onlyMistakes, setOnlyMistakes] = useState(false);
@@ -17,7 +18,7 @@ export function Result({ exam }: { exam: Exam }) {
 
   return (
     <>
-      <p className="muted">{EXAM_TYPES[exam.exam_type]}</p>
+      <p className="muted">{examTitle(exam)}</p>
       <h1 className="mt-1 text-5xl font-semibold tracking-tight">
         {formatScore(exam.score)} <span className="text-2xl font-normal muted">/ {exam.marks}</span>
       </h1>
@@ -30,9 +31,14 @@ export function Result({ exam }: { exam: Exam }) {
           {formatScore(exam.score)}
         </p>
       )}
-      <Link href="/" className="mt-6 btn">
-        New exam
-      </Link>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/" className="btn">
+          New exam
+        </Link>
+        <Link href="/revision" className="btn-light">
+          Revision
+        </Link>
+      </div>
 
       <label className="mt-12 flex items-center gap-2 border-t border-neutral-200 pt-6 text-sm">
         <input
@@ -47,39 +53,18 @@ export function Result({ exam }: { exam: Exam }) {
         {exam.questions.map((q, i) => {
           const mine = exam.answers[q.id];
           if (onlyMistakes && mine === q.correct_index) return null;
-          const bangla = hasBangla(q.stem);
           return (
-            <li key={q.id}>
-              <p className="font-medium whitespace-pre-line">
-                {i + 1}. {q.stem}
-              </p>
-              <ul className="mt-3 space-y-1">
-                {q.options.map((option, o) => {
-                  const right = o === q.correct_index;
-                  const wrong = o === mine && !right;
-                  return (
-                    <li
-                      key={o}
-                      className={`flex gap-3 rounded-lg px-4 py-2 ${
-                        right ? "bg-green-50 text-green-900" : wrong ? "bg-red-50 text-red-900" : ""
-                      }`}
-                    >
-                      <span className="opacity-60">{optionLetter(o, bangla)}</span>
-                      <span className="flex-1">{option}</span>
-                      {(right || wrong) && (
-                        <span className="shrink-0 text-sm">
-                          {wrong ? "Your answer" : mine === o ? "Correct" : "Right answer"}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-2 px-4 text-xs muted">
-                {mine === undefined && "Skipped. "}
-                {q.source}
-              </p>
-            </li>
+            <ReviewedQuestion
+              key={q.id}
+              number={i + 1}
+              stem={q.stem}
+              options={q.options}
+              correct={q.correct_index}
+              mine={mine}
+              source={q.source}
+              alsoIn={q.also_in}
+              note={mine === undefined ? "Skipped" : undefined}
+            />
           );
         })}
       </ol>

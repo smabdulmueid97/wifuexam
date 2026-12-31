@@ -74,6 +74,32 @@ export function EditForm({ question: q }: { question: Question }) {
             <option value="other">Other government jobs</option>
           </select>
         </label>
+        <div className="grid gap-4 sm:grid-cols-[1fr_1fr_7rem]">
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Company</span>
+            <input
+              name="organisation"
+              defaultValue={q.organisation}
+              maxLength={200}
+              className="input"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Position</span>
+            <input name="exam_name" defaultValue={q.exam_name} maxLength={200} className="input" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Year</span>
+            <input
+              name="year"
+              type="number"
+              min={1950}
+              max={2100}
+              defaultValue={q.year ?? ""}
+              className="input"
+            />
+          </label>
+        </div>
         {state.error && (
           <p role="alert" className="text-red-700">
             {state.error}

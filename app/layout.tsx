@@ -25,6 +25,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <img src="/logo.svg" alt="" width={36} height={36} />
               {SITE_NAME}
             </Link>
+            {userId && (
+              <Link href="/revision" className="link">
+                Revision
+              </Link>
+            )}
             {isAdmin && (
               <Link href="/admin" className="link">
                 Admin

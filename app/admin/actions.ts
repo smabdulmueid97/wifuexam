@@ -11,6 +11,9 @@ const schema = z.object({
   options: z.array(z.string().trim().min(1).max(1000)).length(4),
   correct_index: z.coerce.number().int().min(0).max(3),
   exam_type: z.enum(["bcs", "other"]),
+  organisation: z.string().trim().max(200),
+  exam_name: z.string().trim().max(200),
+  year: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1950).max(2100)]),
 });
 
 export async function saveQuestion(id: string, _: FormState, form: FormData): Promise<FormState> {
@@ -20,6 +23,9 @@ export async function saveQuestion(id: string, _: FormState, form: FormData): Pr
     options: form.getAll("option"),
     correct_index: form.get("correct") ?? undefined,
     exam_type: form.get("exam_type"),
+    organisation: form.get("organisation"),
+    exam_name: form.get("exam_name"),
+    year: form.get("year"),
   });
   if (!parsed.success) {
     return { error: "Fill in the question and all four options, and mark the right one." };

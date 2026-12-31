@@ -37,12 +37,17 @@ export async function startExam(_: FormState, form: FormData): Promise<FormState
     p_type: String(form.get("type")),
     p_marks: Number(form.get("marks")),
     p_negative: Number(form.get("negative")),
+    p_pool: String(form.get("pool")),
+    p_repeat: Number(form.get("repeat")),
+    p_organisation: String(form.get("organisation") ?? ""),
+    p_exam_name: String(form.get("exam_name") ?? ""),
+    p_year: Number(form.get("year")) || null,
   });
   if (error) {
     console.error("wifu_start_exam failed", error.code, error.message);
     return {
       error: error.message.includes("not_enough_questions")
-        ? "There are not enough questions for that many marks yet. Choose fewer."
+        ? "No questions match these choices."
         : "The exam could not start. Please try again.",
     };
   }

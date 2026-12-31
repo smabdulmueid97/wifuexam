@@ -1,0 +1,50 @@
+import { hasBangla, optionLetter } from "@/lib/exam";
+
+/** A question with the right answer and, if it was wrong, the user's own answer marked. */
+export function ReviewedQuestion(props: {
+  number: number;
+  stem: string;
+  options: string[];
+  correct: number | null;
+  mine: number | null | undefined;
+  source: string;
+  alsoIn: string[];
+  note?: string;
+}) {
+  const { correct, mine } = props;
+  const bangla = hasBangla(props.stem);
+  return (
+    <li>
+      <p className="font-medium whitespace-pre-line">
+        {props.number}. {props.stem}
+      </p>
+      <ul className="mt-3 space-y-1">
+        {props.options.map((option, o) => {
+          const right = o === correct;
+          const wrong = o === mine && !right;
+          return (
+            <li
+              key={o}
+              className={`flex gap-3 rounded-lg px-4 py-2 ${
+                right ? "bg-green-50 text-green-900" : wrong ? "bg-red-50 text-red-900" : ""
+              }`}
+            >
+              <span className="opacity-60">{optionLetter(o, bangla)}</span>
+              <span className="flex-1">{option}</span>
+              {(right || wrong) && (
+                <span className="shrink-0 text-sm">
+                  {wrong ? "Your answer" : mine === o ? "Correct" : "Right answer"}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 px-4 text-xs muted">{props.source}</p>
+      {props.alsoIn.length > 0 && (
+        <p className="mt-1 px-4 text-xs muted">Also asked in: {props.alsoIn.join("; ")}</p>
+      )}
+      {props.note && <p className="mt-1 px-4 text-xs muted">{props.note}</p>}
+    </li>
+  );
+}

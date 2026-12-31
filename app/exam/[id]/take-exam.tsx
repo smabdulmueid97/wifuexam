@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { submitExam } from "@/app/actions";
-import { clock, EXAM_TYPES, hasBangla, optionLetter, type Exam } from "@/lib/exam";
+import { clock, examTitle, hasBangla, optionLetter, type Exam } from "@/lib/exam";
 
 export function TakeExam({ exam }: { exam: Exam }) {
   const router = useRouter();
@@ -65,8 +65,8 @@ export function TakeExam({ exam }: { exam: Exam }) {
 
   return (
     <>
-      <h1 className="sr-only">{EXAM_TYPES[exam.exam_type]} exam</h1>
-      <p className="mb-4 text-sm muted">
+      <h1 className="text-xl font-semibold">{examTitle(exam)}</h1>
+      <p className="mt-1 mb-4 text-sm muted">
         {exam.negative_mark > 0
           ? `Each wrong answer takes off ${exam.negative_mark.toFixed(2)}. Skipped questions cost nothing.`
           : "No negative marking."}
@@ -91,6 +91,7 @@ export function TakeExam({ exam }: { exam: Exam }) {
               <fieldset disabled={sending || left === 0}>
                 <legend className="mb-3 font-medium whitespace-pre-line">
                   {i + 1}. {q.stem}
+                  <span className="mt-1 block text-xs font-normal muted">{q.source}</span>
                 </legend>
                 <div className="space-y-2">
                   {q.options.map((option, o) => (
