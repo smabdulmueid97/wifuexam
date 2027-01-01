@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { SITE_NAME } from "@/lib/config";
 import { getSession } from "@/lib/supabase";
 import "@fontsource-variable/inter";
@@ -16,11 +18,12 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { supabase, userId } = await getSession();
   const isAdmin = userId ? (await supabase.rpc("is_admin")).data === true : false;
+  const black = (await cookies()).get("theme")?.value === "black";
   return (
-    <html lang="en">
+    <html lang="en" data-theme={black ? "black" : "light"}>
       <body>
         <div className="flex min-h-dvh flex-col">
-          <header className="page flex h-16 items-center gap-5 text-sm">
+          <header className="page flex h-16 items-center gap-4 text-sm sm:gap-5">
             <Link href="/" className="mr-auto flex items-center gap-2.5 text-base font-semibold">
               <img src="/logo.svg" alt="" width={36} height={36} />
               {SITE_NAME}
@@ -44,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 Sign in
               </Link>
             )}
+            <ThemeToggle initialBlack={black} />
           </header>
           <main className="page flex-1 py-8 sm:py-12">{children}</main>
           <footer className="page py-8 text-sm muted">
