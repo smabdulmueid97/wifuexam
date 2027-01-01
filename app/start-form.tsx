@@ -72,18 +72,36 @@ export function StartForm({ papers, initialPool }: { papers: Paper[]; initialPoo
 
   return (
     <form action={action} className="mt-10 space-y-8">
-      <Choices
-        legend="Exam"
-        name="type"
-        options={Object.keys(EXAM_TYPES) as ExamChoice[]}
-        value={type}
-        onChange={(t) => {
-          setType(t);
-          setPaper({ organisation: "", exam_name: "", year: "" });
-        }}
-        label={(key) => EXAM_TYPES[key]}
-        columns="sm:grid-cols-3"
-      />
+      <fieldset>
+        <legend className="sr-only">Exam</legend>
+        <div className="grid grid-cols-3 border-b border-neutral-200">
+          {(Object.keys(EXAM_TYPES) as ExamChoice[]).map((key) => (
+            <label
+              key={key}
+              className="-mb-px flex cursor-pointer flex-col items-center justify-end border-b-2 border-transparent px-2 py-3 text-center text-neutral-500 hover:text-neutral-900 has-checked:border-neutral-900 has-checked:font-medium has-checked:text-neutral-900 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+            >
+              <input
+                type="radio"
+                name="type"
+                value={key}
+                checked={type === key}
+                onChange={() => {
+                  setType(key);
+                  setPaper({ organisation: "", exam_name: "", year: "" });
+                }}
+                className="sr-only"
+              />
+              {EXAM_TYPES[key]}
+              <span className="text-sm font-normal muted">
+                {papers
+                  .filter((p) => key === "all" || p.exam_type === key)
+                  .reduce((sum, p) => sum + p.mix, 0)
+                  .toLocaleString("en")}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <PaperSelects papers={ofType} value={paper} onChange={setPaper} />
       <Choices
         legend="Questions"
