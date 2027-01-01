@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/app/actions";
 import type { ImportRow } from "@/lib/csv";
+import { SUBJECTS, type Subject } from "@/lib/subjects";
 import { requireAdmin } from "@/lib/supabase";
 
 /** Deletes up to one page of questions. */
@@ -21,7 +22,8 @@ export async function deleteQuestions(ids: string[]): Promise<FormState> {
 }
 
 const rowSchema = z.object({
-  exam_type: z.enum(["bcs", "other"]),
+  subject: z.enum(Object.keys(SUBJECTS) as [Subject, ...Subject[]]),
+  subject_guessed: z.boolean(),
   stem: z.string().min(1).max(4000),
   options: z.array(z.string().max(1000)).length(4),
   correct_index: z.number().int().min(0).max(3).nullable(),

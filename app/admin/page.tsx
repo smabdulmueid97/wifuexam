@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUBJECTS } from "@/lib/subjects";
 import { requireAdmin, throwDbError } from "@/lib/supabase";
 import { QuestionList } from "./question-list";
 import { UploadForm } from "./upload-form";
@@ -11,7 +12,7 @@ async function load(search: Record<string, string | string[] | undefined>) {
     Object.entries(search).filter((e): e is [string, string] => typeof e[1] === "string"),
   );
   const status = params.get("status") === "review" ? "review" : "live";
-  const type = params.get("type") ?? "";
+  const subject = params.get("subject") ?? "";
   const q = (params.get("q") ?? "").trim().slice(0, 100);
   const page = Math.max(1, Math.trunc(Number(params.get("page")) || 1));
 
@@ -19,7 +20,7 @@ async function load(search: Record<string, string | string[] | undefined>) {
     .from("wifu_questions")
     .select("id, stem, organisation, exam_name, year, review_note", { count: "exact" })
     .eq("status", status);
-  if (type === "bcs" || type === "other") query = query.eq("exam_type", type);
+  if (Object.hasOwn(SUBJECTS, subject)) query = query.eq("subject", subject);
   if (q) query = query.ilike("stem", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
   const countOf = (s: string) =>
     supabase.from("wifu_questions").select("id", { count: "exact", head: true }).eq("status", s);
@@ -48,7 +49,7 @@ async function load(search: Record<string, string | string[] | undefined>) {
     pages: Math.max(1, Math.ceil((list.count ?? 0) / PAGE_SIZE)),
     live: live.count ?? 0,
     review: review.count ?? 0,
-    filters: { status, type, q, page },
+    filters: { status, subject, q, page },
   };
 }
 
@@ -59,7 +60,7 @@ export default async function Questions({
 }) {
   const { questions, pages, live, review, filters } = await load(await searchParams);
   const href = (page: number) =>
-    `?${new URLSearchParams({ status: filters.status, type: filters.type, q: filters.q, page: String(page) })}`;
+    `?${new URLSearchParams({ status: filters.status, subject: filters.subject, q: filters.q, page: String(page) })}`;
   return (
     <>
       <h1 className="sr-only">Admin</h1>
@@ -70,10 +71,18 @@ export default async function Questions({
           <option value="live">In exams ({live})</option>
           <option value="review">Needs fixing ({review})</option>
         </select>
-        <select name="type" aria-label="Exam" defaultValue={filters.type} className="input">
-          <option value="">All exams</option>
-          <option value="bcs">BCS</option>
-          <option value="other">Other government jobs</option>
+        <select
+          name="subject"
+          aria-label="Subject"
+          defaultValue={filters.subject}
+          className="input"
+        >
+          <option value="">All subjects</option>
+          {Object.entries(SUBJECTS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
         </select>
         <input
           name="q"

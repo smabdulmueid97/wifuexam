@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { RetakeButton } from "@/components/retake-button";
 import { ReviewedQuestion } from "@/components/reviewed-question";
 import { examTitle, formatScore, type Exam } from "@/lib/exam";
 
@@ -35,9 +36,7 @@ export function Result({ exam }: { exam: Exam }) {
         <Link href="/" className="btn">
           New exam
         </Link>
-        <Link href="/revision" className="btn-light">
-          Revision
-        </Link>
+        <RetakeButton id={exam.id} />
       </div>
 
       <label className="mt-12 flex items-center gap-2 border-t border-neutral-200 pt-6 text-sm">
@@ -63,6 +62,7 @@ export function Result({ exam }: { exam: Exam }) {
               mine={mine}
               source={q.source}
               alsoIn={q.also_in}
+              reviewNote={q.review_note}
               note={mine === undefined ? "Skipped" : undefined}
             />
           );

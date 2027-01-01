@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { importRows, type Saved } from "@/app/admin/actions";
+import { SUBJECTS, type Subject } from "@/lib/subjects";
 import { parseQuestions, REQUIRED_COLUMNS, type ImportRow } from "@/lib/csv";
 
 const BATCH = 250;
@@ -16,7 +17,9 @@ export function UploadForm() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ saved: Saved | null; error: string | null }>();
   const review = rows.filter((r) => r.status === "review").length;
-  const bcs = rows.filter((r) => r.exam_type === "bcs").length;
+  const perSubject = (Object.keys(SUBJECTS) as Subject[])
+    .map((key) => ({ key, count: rows.filter((r) => r.subject === key).length }))
+    .filter((s) => s.count > 0);
 
   async function read(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -80,8 +83,9 @@ export function UploadForm() {
       {rows.length > 0 && !result?.saved && (
         <div className="mt-6">
           <p>
-            {rows.length.toLocaleString("en")} questions: {bcs.toLocaleString("en")} BCS,{" "}
-            {(rows.length - bcs).toLocaleString("en")} other.
+            {rows.length.toLocaleString("en")} questions:{" "}
+            {perSubject.map((s) => `${s.count.toLocaleString("en")} ${SUBJECTS[s.key]}`).join(", ")}
+            .
           </p>
           {review > 0 && (
             <p className="mt-1 muted">
@@ -117,9 +121,13 @@ export function UploadForm() {
           Required: {REQUIRED_COLUMNS.join(", ")}. The answer is a, b, c or d.
         </p>
         <p className="mt-2 muted">
-          Optional: page number, question number, position name/exam type, company name, year,
-          review note. Rows with BCS in the exam or company name go to BCS; the rest go to other
-          government jobs. A row with a review note stays out of exams.
+          Optional: subject, page number, question number, position name/exam type, company name,
+          year, review note. Subjects: {Object.keys(SUBJECTS).join(", ")}. Without one, the subject
+          is worked out from the question. A review note is shown under the question.
+        </p>
+        <p className="mt-2 muted">
+          German and Chinese word lists also work: word, meaning, cefr, or hanzi, pinyin, english,
+          hsk_level. Each word becomes a question.
         </p>
       </details>
     </>

@@ -9,6 +9,7 @@ export function ReviewedQuestion(props: {
   mine: number | null | undefined;
   source: string;
   alsoIn: string[];
+  reviewNote: string;
   note?: string;
 }) {
   const { correct, mine } = props;
@@ -43,6 +44,9 @@ export function ReviewedQuestion(props: {
       <p className="mt-2 px-4 text-xs muted">{props.source}</p>
       {props.alsoIn.length > 0 && (
         <p className="mt-1 px-4 text-xs muted">Also asked in: {props.alsoIn.join("; ")}</p>
+      )}
+      {props.reviewNote && (
+        <p className="mt-1 px-4 text-xs text-red-700">Note: {props.reviewNote}</p>
       )}
       {props.note && <p className="mt-1 px-4 text-xs muted">{props.note}</p>}
     </li>

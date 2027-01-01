@@ -7,7 +7,8 @@ let alice: string;
 let bob: string;
 
 const row = (n: number, extra: Record<string, unknown> = {}) => ({
-  exam_type: "bcs",
+  subject: "bangla",
+  subject_guessed: false,
   stem: `প্রশ্ন ${n}`,
   options: ["ক১", "খ১", "গ১", "ঘ১"],
   correct_index: 1,
@@ -40,38 +41,24 @@ beforeAll(async () => {
   await upload(admin, [
     ...Array.from({ length: 25 }, (_, i) => row(i + 1)),
     ...Array.from({ length: 10 }, (_, i) =>
-      row(i + 1, { exam_type: "other", organisation: "BPSC", import_key: `other-${i}` }),
+      row(i + 1, { subject: "it", organisation: "BPSC", import_key: `other-${i}` }),
     ),
     row(99, { status: "review", correct_index: null, options: ["a", "", "c", "d"] }),
   ]);
 });
 
 interface Setup {
-  type?: string;
+  subject?: string;
   marks?: number;
-  negative?: number;
-  pool?: string;
-  repeat?: number;
-  org?: string;
-  position?: string;
-  year?: number | null;
+  negative?: number | null;
 }
 
 async function begin(user: string | null, s: Setup): Promise<string> {
   const [res] = await as<{ id: string }>(
     db,
     user,
-    `select public.wifu_start_exam($1, $2, $3, $4, $5, $6, $7, $8) as id`,
-    [
-      s.type ?? "all",
-      s.marks ?? 10,
-      s.negative === undefined ? 0 : s.negative,
-      s.pool ?? "mix",
-      s.repeat ?? 0,
-      s.org ?? "",
-      s.position ?? "",
-      s.year ?? null,
-    ],
+    `select public.wifu_start_exam($1, $2, $3) as id`,
+    [s.subject ?? "all", s.marks ?? 10, s.negative === undefined ? 0 : s.negative],
   );
   return res!.id;
 }
@@ -105,7 +92,7 @@ describe("questions", () => {
       `update public.wifu_questions set stem = 'edited here', edited = true
        where organisation = 'BPSC' and number = 1`,
     );
-    const other = { exam_type: "other", organisation: "BPSC" };
+    const other = { subject: "it", organisation: "BPSC" };
     const res = await upload(admin, [
       row(1, { ...other, import_key: "other-0", stem: "from csv" }),
       row(2, { ...other, import_key: "other-1", stem: "from csv" }),
@@ -116,11 +103,25 @@ describe("questions", () => {
     );
     expect(stems.rows.map((r) => r.stem)).toEqual(["edited here", "from csv"]);
   });
+
+  it("keep their subject when a later upload only guesses it", async () => {
+    const subjectAfter = async (extra: Record<string, unknown>) => {
+      await upload(admin, [row(200, { status: "review", ...extra })]);
+      const { rows } = await db.query<{ subject: string }>(
+        `select subject from public.wifu_questions where import_key = md5('bcs-200')`,
+      );
+      return rows[0]!.subject;
+    };
+    expect(await subjectAfter({ subject: "math", subject_guessed: true })).toBe("math");
+    expect(await subjectAfter({ subject: "iq", subject_guessed: true })).toBe("math");
+    expect(await subjectAfter({ subject: "iq", subject_guessed: false })).toBe("iq");
+    await db.query(`delete from public.wifu_questions where import_key = md5('bcs-200')`);
+  });
 });
 
 describe("exams", () => {
-  const start = async (user: string | null, type: string, marks: number, negative = 0) =>
-    begin(user, { type, marks, negative });
+  const start = async (user: string | null, subject: string, marks: number, negative = 0) =>
+    begin(user, { subject, marks, negative });
   interface ExamJson {
     questions: { id: string; correct_index: number | null; source: string }[];
     correct: number;
@@ -131,17 +132,18 @@ describe("exams", () => {
     (await as<{ e: ExamJson }>(db, user, `select public.wifu_get_exam($1) as e`, [id]))[0]!.e;
 
   it("need a signed-in user and valid settings, and are shorter when few questions match", async () => {
-    await expect(start(null, "bcs", 10)).rejects.toThrow(/denied/);
-    await expect(start(alice, "bcs", 0)).rejects.toThrow(/invalid_exam/);
-    await expect(start(alice, "bcs", 101)).rejects.toThrow(/invalid_exam/);
+    await expect(start(null, "bangla", 10)).rejects.toThrow(/denied/);
+    await expect(start(alice, "bangla", 0)).rejects.toThrow(/invalid_exam/);
+    await expect(start(alice, "bangla", 101)).rejects.toThrow(/invalid_exam/);
     await expect(start(alice, "nope", 10)).rejects.toThrow(/invalid_exam/);
-    // 25 live BCS questions; the one waiting for review does not count.
-    expect((await get(alice, await start(alice, "bcs", 26))).questions).toHaveLength(25);
-    await expect(begin(alice, { org: "Nobody" })).rejects.toThrow(/not_enough_questions/);
+    // 25 live Bangla questions; the one waiting for review does not count.
+    const dave = await createUser(db, "dave@example.com");
+    expect((await get(dave, await start(dave, "bangla", 26))).questions).toHaveLength(25);
+    await expect(start(alice, "german", 10)).rejects.toThrow(/not_enough_questions/);
   });
 
   it("hide answers until submitted, then score one mark each", async () => {
-    const id = await start(alice, "bcs", 10);
+    const id = await start(alice, "bangla", 10);
     const before = await get(alice, id);
     expect(before.questions).toHaveLength(10);
     expect(before.questions.every((q) => q.correct_index === null)).toBe(true);
@@ -175,15 +177,16 @@ describe("exams", () => {
       [0.5, 4.5],
       [0.75, 3.75],
     ] as const) {
-      const id = await start(alice, "bcs", 10, negative);
-      const ids = (await get(alice, id)).questions.map((q) => q.id);
+      const user = await createUser(db, `erin${negative}@example.com`);
+      const id = await start(user, "bangla", 10, negative);
+      const ids = (await get(user, id)).questions.map((q) => q.id);
       // 6 right, 3 wrong, 1 skipped.
       const answers = Object.fromEntries(ids.slice(0, 9).map((q, i) => [q, i < 6 ? 1 : 0]));
-      await as(db, alice, `select public.wifu_submit_exam($1, $2)`, [id, JSON.stringify(answers)]);
-      expect(await get(alice, id)).toMatchObject({ correct: 6, wrong: 3, score });
+      await as(db, user, `select public.wifu_submit_exam($1, $2)`, [id, JSON.stringify(answers)]);
+      expect(await get(user, id)).toMatchObject({ correct: 6, wrong: 3, score });
     }
     for (const bad of [0.1, 1, -0.25, null]) {
-      await expect(start(alice, "bcs", 10, bad as number)).rejects.toThrow(/invalid_exam/);
+      await expect(start(alice, "bangla", 10, bad as number)).rejects.toThrow(/invalid_exam/);
     }
   });
 
@@ -195,7 +198,7 @@ describe("exams", () => {
   });
 });
 
-describe("filters, repeats and revision", () => {
+describe("subjects, retakes and revision", () => {
   interface Q {
     id: string;
     stem: string;
@@ -206,108 +209,102 @@ describe("filters, repeats and revision", () => {
     (
       await as<{ e: { questions: Q[] } }>(db, user, `select public.wifu_get_exam($1) as e`, [id])
     )[0]!.e.questions;
-  const take = async (user: string, setup: Setup, option: number | null) => {
-    const id = await begin(user, setup);
+  const submit = async (user: string, id: string, option: number | null) => {
     const qs = await questions(user, id);
     const answers = option === null ? {} : Object.fromEntries(qs.map((q) => [q.id, option]));
     await as(db, user, `select public.wifu_submit_exam($1, $2)`, [id, JSON.stringify(answers)]);
     return qs.map((q) => q.stem).sort();
   };
-  const revision = async (user: string, result: string, org = "") =>
+  const retake = async (user: string, id: string) =>
+    (await as<{ id: string }>(db, user, `select public.wifu_retake_exam($1) as id`, [id]))[0]!.id;
+  const left = async (user: string | null) =>
+    (await as<{ s: Record<string, number> }>(db, user, `select public.wifu_subjects() as s`))[0]!.s;
+  const revision = async (user: string, result: string) =>
     (
       await as<{
-        r: {
-          counts: Record<string, number>;
-          questions: { stem: string; answer: number; repeats_left: number; times_wrong: number }[];
-        };
-      }>(db, user, `select public.wifu_revision($1, $2, '', null, 1) as r`, [result, org])
+        r: { counts: Record<string, number>; questions: { stem: string; answer: number }[] };
+      }>(db, user, `select public.wifu_revision($1, 1) as r`, [result])
     )[0]!.r;
-  const org = "Test Bank";
   let user: string;
 
   beforeAll(async () => {
     user = await createUser(db, "carol@example.com");
+    const maths = (n: number, extra = {}) =>
+      row(n, {
+        subject: "math",
+        organisation: "Test Bank",
+        exam_name: "Officer",
+        stem: `Sum ${n}`,
+        import_key: `m-${n}`,
+        ...extra,
+      });
     await upload(admin, [
-      ...Array.from({ length: 6 }, (_, i) =>
+      ...Array.from({ length: 6 }, (_, i) => maths(i)),
+      // The same question asked in another paper.
+      maths(0, { organisation: "Copy Bank", stem: "sum  0?", import_key: "copy-0" }),
+      ...["A2", "A1", "B1", "A1"].map((level, i) =>
         row(i, {
-          exam_type: "other",
-          organisation: org,
-          exam_name: i < 2 ? "Officer" : "Clerk",
-          year: 2020 + i,
-          stem: `Bank question ${i}`,
-          import_key: `tb-${i}`,
+          subject: "german",
+          organisation: "",
+          exam_name: `German ${level}`,
+          year: null,
+          stem: `Wort ${i}`,
+          import_key: `de-${i}`,
         }),
       ),
-      // The same question asked in another paper.
-      row(1, {
-        exam_type: "other",
-        organisation: "Copy Bank",
-        exam_name: "Officer",
-        year: 2024,
-        stem: "bank  question 0?",
-        import_key: "copy-0",
-      }),
     ]);
   });
 
-  it("choose by company, position and year", async () => {
-    const pick = async (s: Setup) => (await questions(user, await begin(user, s))).length;
-    expect(await pick({ org })).toBe(6);
-    expect(await pick({ org, position: "Officer" })).toBe(2);
-    expect(await pick({ org, year: 2023 })).toBe(1);
-    const [res] = await as<{ f: { organisation: string; mix: number; new: number }[] }>(
-      db,
-      user,
-      `select public.wifu_filters() as f`,
-    );
-    const mine = res!.f.filter((f) => f.organisation === org);
-    expect(mine.reduce((n, f) => n + f.mix, 0)).toBe(6);
-    await expect(as(db, null, `select public.wifu_filters()`)).rejects.toThrow(/denied/);
+  it("only ask about the chosen subject, and leave languages out of the mix", async () => {
+    const fresh = await createUser(db, "fay@example.com");
+    const all = await questions(fresh, await begin(fresh, { marks: 100 }));
+    expect(all.some((q) => q.stem.startsWith("Sum"))).toBe(true);
+    expect(all.some((q) => q.stem.startsWith("Wort"))).toBe(false);
+    expect(await left(null)).toMatchObject({ math: 6, german: 4, bangla: 25 });
   });
 
   it("never put two copies of a question in one exam, and name the other papers", async () => {
-    const qs = await questions(
-      user,
-      await begin(user, { type: "other", position: "Officer", marks: 100 }),
-    );
-    const copies = qs.filter((q) => /question\s*0/i.test(q.stem));
+    const fresh = await createUser(db, "gus@example.com");
+    const qs = await questions(fresh, await begin(fresh, { subject: "math", marks: 100 }));
+    const copies = qs.filter((q) => /sum\s*0/i.test(q.stem));
+    expect(qs).toHaveLength(6);
     expect(copies).toHaveLength(1);
     expect(copies[0]!.also_in).toHaveLength(1);
   });
 
-  it("show unseen questions before seen ones", async () => {
-    const first = await take(user, { org, marks: 3 }, 1);
-    const second = await take(user, { org, marks: 3 }, 1);
-    expect(new Set([...first, ...second]).size).toBe(6);
-    await expect(begin(user, { org, pool: "new" })).rejects.toThrow(/not_enough_questions/);
-    expect((await revision(user, "correct", org)).counts).toEqual({
-      wrong: 0,
-      correct: 6,
-      skipped: 0,
-    });
+  it("start languages at the easiest level", async () => {
+    const qs = await questions(user, await begin(user, { subject: "german", marks: 2 }));
+    expect(qs.map((q) => q.source)).toEqual(["German A1", "German A1"]);
   });
 
-  it("bring a wrong question back until it was right the chosen number of times", async () => {
-    const one = { org, year: 2025 };
-    const [missed] = await take(user, { ...one, repeat: 2 }, 0);
-    let wrong = await revision(user, "wrong", org);
-    expect(wrong.questions).toMatchObject([
-      { stem: missed, answer: 0, repeats_left: 2, times_wrong: 1 },
-    ]);
-    expect(await take(user, { org, pool: "wrong" }, null)).toEqual([missed]);
-    // Skipping it changed nothing. It now leads the next two short exams, then stops.
-    expect(await take(user, { org, marks: 1, repeat: 2 }, 1)).toEqual([missed]);
-    expect(await take(user, { org, marks: 1, repeat: 2 }, 1)).toEqual([missed]);
-    expect(await take(user, { org, marks: 1, repeat: 2 }, 1)).not.toEqual([missed]);
-    wrong = await revision(user, "wrong", org);
-    expect(wrong.questions).toHaveLength(0);
+  it("never repeat a question, even from an unfinished exam, except in a retake", async () => {
+    const first = await begin(user, { subject: "math", marks: 2 });
+    await expect(retake(user, first)).rejects.toThrow(/exam_not_found/); // Not handed in yet.
+    const second = await begin(user, { subject: "math", marks: 10 });
+    const a = await submit(user, first, 0);
+    const b = await submit(user, second, 1);
+    expect([a.length, b.length]).toEqual([2, 4]);
+    expect(new Set([...a, ...b].map((s) => s.toLowerCase().replace(/[\s?]/g, ""))).size).toBe(6);
+    expect((await left(user)).math).toBeUndefined();
+    await expect(begin(user, { subject: "math" })).rejects.toThrow(/not_enough_questions/);
+    expect((await revision(user, "wrong")).counts).toEqual({ wrong: 2, correct: 4, skipped: 0 });
+
+    await expect(retake(bob, first)).rejects.toThrow(/exam_not_found/);
+    const again = await retake(user, first);
+    expect(again).not.toBe(first);
+    expect(await submit(user, again, 1)).toEqual(a);
+    expect((await revision(user, "correct")).counts).toEqual({ wrong: 0, correct: 6, skipped: 0 });
   });
 
   it("are private to each user", async () => {
     expect((await revision(bob, "correct")).questions).toHaveLength(0);
     await expect(as(db, user, `select * from public.wifu_stats`)).rejects.toThrow(/denied/);
-    await expect(
-      as(db, user, `select public.wifu_record_stats(gen_random_uuid())`),
-    ).rejects.toThrow(/denied/);
+    for (const internal of [
+      `wifu_record_stats(gen_random_uuid())`,
+      `wifu_seen(gen_random_uuid())`,
+      `wifu_revision('wrong', '', '', null, 1)`,
+    ]) {
+      await expect(as(db, user, `select public.${internal}`)).rejects.toThrow(/denied/);
+    }
   });
 });

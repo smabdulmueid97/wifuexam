@@ -1,9 +1,11 @@
 // Reads the question CSV. Runs in the browser, before anything is uploaded.
 
-export type ExamType = "bcs" | "other";
+import { guessSubjects, SUBJECTS, type Subject } from "./subjects";
 
 export interface ImportRow {
-  exam_type: ExamType;
+  subject: Subject;
+  /** True when the CSV did not say; an already saved subject is then kept. */
+  subject_guessed: boolean;
   stem: string;
   options: string[];
   correct_index: number | null;
@@ -85,6 +87,7 @@ function toInt(value: string, min: number, max: number): number | null {
 export function parseQuestions(text: string): { rows: ImportRow[]; error: string | null } {
   const [header, ...body] = parseCsv(text);
   const columns = (header ?? []).map((h) => h.trim().toLowerCase());
+  if (columns.includes("hanzi") || columns.includes("cefr")) return parseWords(columns, body);
   const missing = REQUIRED_COLUMNS.filter((c) => !columns.includes(c));
   if (missing.length > 0) {
     return { rows: [], error: `This CSV is missing these columns: ${missing.join(", ")}` };
@@ -101,9 +104,16 @@ export function parseQuestions(text: string): { rows: ImportRow[]; error: string
     const examName = get("position name/exam type").slice(0, 200);
     const organisation = get("company name").slice(0, 200);
 
+    const given = get("subject").toLowerCase();
+    const subject = (Object.keys(SUBJECTS) as Subject[]).find(
+      (key) => key === given || SUBJECTS[key].toLowerCase() === given,
+    );
+
     const problems: string[] = [];
     if (options.some((o) => !o)) problems.push("missing option");
     if (correct === null) problems.push("missing answer");
+    // A note alone does not hold a question back; it is shown under the question.
+    const incomplete = problems.length > 0;
     const note = get("review note");
     if (note) problems.push(note);
 
@@ -124,7 +134,8 @@ export function parseQuestions(text: string): { rows: ImportRow[]; error: string
     seen.set(base, repeat);
 
     rows.push({
-      exam_type: /\bBCS\b/i.test(`${organisation} ${examName}`) ? "bcs" : "other",
+      subject: subject ?? "gk",
+      subject_guessed: subject === undefined,
       stem,
       options,
       correct_index: correct,
@@ -134,10 +145,97 @@ export function parseQuestions(text: string): { rows: ImportRow[]; error: string
       year: toInt(get("year"), 1950, 2100),
       page: toInt(get("page number"), 0, 100000),
       number: toInt(get("question number"), 0, 100000),
-      status: problems.length > 0 ? "review" : "live",
+      status: incomplete ? "review" : "live",
       review_note: problems.join("; ").slice(0, 500),
       import_key: `${base}#${repeat}`,
     });
   }
+  const guesses = guessSubjects(
+    rows.map((r) => ({ ...r, paper: `${r.organisation}|${r.exam_name}|${r.year}` })),
+  );
+  rows.forEach((row, i) => {
+    if (row.subject_guessed) row.subject = guesses[i]!;
+  });
   return { rows, error: rows.length === 0 ? "This CSV has no questions in it." : null };
+}
+
+/** The separate meanings in "to have; to own (to possess)", for comparing two words. */
+const meanings = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, "")
+    .split(/[;,/]/)
+    .map((part) => part.trim().replace(/^(to|a|an|the) /, ""))
+    .filter(Boolean);
+
+/** The same text always gives the same number, so a second upload makes the same questions. */
+function hash(text: string): number {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
+  return h >>> 0;
+}
+
+/** Turns a German (word, meaning, cefr) or Chinese (hanzi, english, hsk_level) list into questions. */
+function parseWords(
+  columns: string[],
+  body: string[][],
+): { rows: ImportRow[]; error: string | null } {
+  const chinese = columns.includes("hanzi");
+  const needed = chinese ? ["hanzi", "english", "hsk_level"] : ["word", "meaning", "cefr"];
+  const missing = needed.filter((c) => !columns.includes(c));
+  if (missing.length > 0) {
+    return { rows: [], error: `This CSV is missing these columns: ${missing.join(", ")}` };
+  }
+  const words = body
+    .map((cells) => {
+      const get = (name: string) => (cells[columns.indexOf(name)] ?? "").trim().normalize("NFC");
+      const meaning = get(needed[1]!).slice(0, 300);
+      return {
+        word: get(needed[0]!),
+        meaning,
+        parts: meanings(meaning),
+        level: get(needed[2]!),
+        kind: get("part_of_speech"),
+        sound: get("pinyin"),
+        number: get(chinese ? "number" : "rank"),
+      };
+    })
+    .filter((w) => w.word && w.meaning);
+
+  const rows = words.map((w, index): ImportRow => {
+    // Wrong options: nearby words of the same kind and level, never one that is also right.
+    const wrong: string[] = [];
+    const used = new Set(w.parts);
+    for (const other of words) if (other.word === w.word) other.parts.forEach((p) => used.add(p));
+    const start = hash(w.word + w.number);
+    for (const sameKind of [true, false]) {
+      for (let i = 0; i < words.length && wrong.length < 3; i++) {
+        const other = words[(start + i * 7919) % words.length]!;
+        if (sameKind && (other.kind !== w.kind || other.level !== w.level)) continue;
+        if (other.word === w.word || other.parts.some((p) => used.has(p))) continue;
+        if (other.meaning === w.meaning || wrong.includes(other.meaning)) continue;
+        wrong.push(other.meaning);
+        other.parts.forEach((p) => used.add(p));
+      }
+    }
+    const correct = start % 4;
+    const options = [...wrong.slice(0, correct), w.meaning, ...wrong.slice(correct)];
+    const complete = options.length === 4;
+    return {
+      subject: chinese ? "chinese" : "german",
+      subject_guessed: false,
+      stem: `What does “${w.word}”${w.sound ? ` (${w.sound})` : ""} mean?`,
+      options: [...options, "", "", ""].slice(0, 4),
+      correct_index: complete ? correct : null,
+      exam_name: chinese ? `HSK ${w.level}` : `German ${w.level}`,
+      organisation: "",
+      year: null,
+      page: null,
+      number: toInt(w.number, 0, 100000),
+      status: complete ? "live" : "review",
+      review_note: complete ? "" : "too few words in the list",
+      import_key: `${chinese ? "chinese" : "german"}|${w.number || index}|${w.word}`.toLowerCase(),
+    };
+  });
+  return { rows, error: rows.length === 0 ? "This CSV has no words in it." : null };
 }

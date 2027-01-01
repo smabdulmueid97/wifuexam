@@ -9,5 +9,8 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   const { data, error } = await supabase.rpc("wifu_get_exam", { p_id: id });
   throwDbError(error);
   const exam = data as Exam;
-  return exam.submitted_at ? <Result exam={exam} /> : <TakeExam key={exam.id} exam={exam} />;
+  if (exam.submitted_at) return <Result exam={exam} />;
+  // These notes give the answer away, so they wait until the exam is submitted.
+  for (const q of exam.questions) if (q.review_note?.startsWith("Answer note:")) q.review_note = "";
+  return <TakeExam key={exam.id} exam={exam} />;
 }

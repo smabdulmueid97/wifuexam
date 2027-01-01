@@ -7,11 +7,8 @@ export function MainTabs({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   const tabs = [
     { href: "/", label: "Exam", active: path === "/" || path.startsWith("/exam") },
-    {
-      href: "/settings",
-      label: "Settings",
-      active: path.startsWith("/settings") || path.startsWith("/revision"),
-    },
+    { href: "/settings", label: "Settings", active: path.startsWith("/settings") },
+    { href: "/revision", label: "Revision", active: path.startsWith("/revision") },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", active: path.startsWith("/admin") }] : []),
   ];
   return (

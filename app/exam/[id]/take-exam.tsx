@@ -92,6 +92,11 @@ export function TakeExam({ exam }: { exam: Exam }) {
                 <legend className="mb-3 font-medium whitespace-pre-line">
                   {i + 1}. {q.stem}
                   <span className="mt-1 block text-xs font-normal muted">{q.source}</span>
+                  {q.review_note && (
+                    <span className="mt-1 block text-xs font-normal text-red-700">
+                      Note: {q.review_note}
+                    </span>
+                  )}
                 </legend>
                 <div className="space-y-2">
                   {q.options.map((option, o) => (

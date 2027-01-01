@@ -12,7 +12,7 @@ describe("question CSV", () => {
     ]);
   });
 
-  it("sorts rows into BCS and other, and holds back incomplete ones", () => {
+  it("holds back incomplete rows", () => {
     const { rows, error } = parseQuestions(
       [
         HEADER,
@@ -22,18 +22,18 @@ describe("question CSV", () => {
       ].join("\n"),
     );
     expect(error).toBeNull();
-    expect(rows.map((r) => [r.exam_type, r.correct_index, r.status])).toEqual([
-      ["bcs", 1, "live"],
-      ["other", 3, "live"],
-      ["other", null, "review"],
+    expect(rows.map((r) => [r.correct_index, r.status])).toEqual([
+      [1, "live"],
+      [3, "live"],
+      [null, "review"],
     ]);
     expect(rows[2]!.review_note).toBe("missing option; missing answer");
     expect(rows[2]!.year).toBeNull();
   });
 
-  it("holds back rows with a review note", () => {
+  it("keeps the review note without holding the question back", () => {
     const { rows } = parseQuestions(`${HEADER},review note\n1,1,Q,a,b,c,d,a,X,Y,2020,check text`);
-    expect(rows[0]).toMatchObject({ status: "review", review_note: "check text" });
+    expect(rows[0]).toMatchObject({ status: "live", review_note: "check text" });
   });
 
   it("keeps the same key when text is corrected, and separates repeated numbers", () => {
@@ -60,5 +60,84 @@ describe("names", () => {
       organisation: "Sonali Bank Limited",
     });
     expect(rows[0]!.import_key).toContain("sonali bank ltd.|assistant programmer");
+  });
+});
+
+describe("subjects", () => {
+  const subjects = (csv: string) =>
+    parseQuestions(csv).rows.map((r) => [r.subject, r.subject_guessed]);
+
+  it("come from the subject column, or else from the question", () => {
+    expect(
+      subjects(
+        [
+          "subject,question,option a,option b,option c,option d,answer",
+          "Math,Which keyword is used in SQL?,1,2,3,4,a",
+          ",Which SQL command removes a table?,DROP,DELETE,CUT,END,a",
+          ",What is the synonym of 'Incite'?,Urge,Permit,Calm,Stop,a",
+          ",He was accused ___ stealing.,of,by,for,with,a",
+          ",শুদ্ধ বানান কোনটি?,ক,খ,গ,ঘ,a",
+          ",বাংলাদেশের দীর্ঘতম নদী কোনটি?,ক,খ,গ,ঘ,a",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      ["math", false],
+      ["it", true],
+      ["english", true],
+      ["english", true],
+      ["bangla", true],
+      ["gk", true],
+    ]);
+  });
+
+  it("of unclear questions follow the questions around them", () => {
+    const line = (q: string) => `${q},p1,p2,p3,p4,a`;
+    const [, middle] = subjects(
+      [
+        "question,option a,option b,option c,option d,answer",
+        line("What does SQL do?"),
+        line("Qwerty zxcv?"),
+        line("What is a CPU?"),
+      ].join("\n"),
+    );
+    expect(middle).toEqual(["it", true]);
+  });
+});
+
+describe("word lists", () => {
+  const german = [
+    "rank,word,part_of_speech,meaning,cefr",
+    "1,Haus,noun,house,A1",
+    '2,Heim,noun,"home, house",A1',
+    "3,Hund,noun,dog,A1",
+    "4,Katze,noun,cat,A1",
+    "5,Baum,noun,tree,A1",
+    "6,gehen,verb,to go,A1",
+  ].join("\n");
+
+  it("become questions with one right answer, the same on every upload", () => {
+    const { rows, error } = parseQuestions(german);
+    expect(error).toBeNull();
+    expect(rows).toHaveLength(6);
+    for (const r of rows) {
+      expect(r).toMatchObject({ subject: "german", exam_name: "German A1", status: "live" });
+      expect(new Set(r.options).size).toBe(4);
+    }
+    const house = rows[0]!;
+    expect(house.options[house.correct_index!]).toBe("house");
+    expect(house.options).not.toContain("home, house"); // Would also be right.
+    expect(parseQuestions(german).rows).toEqual(rows);
+  });
+
+  it("show the pinyin of Chinese words", () => {
+    const { rows } = parseQuestions(
+      "number,hsk_level,hanzi,pinyin,part_of_speech,english\n1,1,爱,ài,v.,to love",
+    );
+    expect(rows[0]).toMatchObject({
+      subject: "chinese",
+      stem: "What does “爱” (ài) mean?",
+      exam_name: "HSK 1",
+      status: "review", // One word is too few to make wrong options.
+    });
   });
 });

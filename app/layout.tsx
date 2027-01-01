@@ -23,6 +23,12 @@ export const metadata: Metadata = {
 /** Runs before first paint so dark mode does not flash white. */
 const THEME_SCRIPT = `try{var t=localStorage.getItem("theme")}catch(e){}if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")`;
 
+/**
+ * While a new version is going live, a page can ask for a stylesheet that is not there yet.
+ * Asks again with a new address, which also gets past a cached "not found".
+ */
+const CSS_RETRY_SCRIPT = `addEventListener("load",function(){var n=0;(function check(){var bad=[].filter.call(document.querySelectorAll('link[rel="stylesheet"]'),function(l){return !l.sheet});if(!bad.length||n++>9)return;bad.forEach(function(l){l.href=l.href.split("?")[0]+"?retry="+Date.now()});setTimeout(check,2000)})()})`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { supabase, userId } = await getSession();
   const isAdmin = userId ? (await supabase.rpc("is_admin")).data === true : false;
@@ -30,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: CSS_RETRY_SCRIPT }} />
       </head>
       <body>
         <div className="flex min-h-dvh flex-col">
