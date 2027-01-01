@@ -64,6 +64,7 @@ export function Result({ exam }: { exam: Exam }) {
               source={q.source}
               alsoIn={q.also_in}
               reviewNote={q.review_note}
+              explanation={q.explanation}
               note={mine === undefined ? "Skipped" : undefined}
             />
           );

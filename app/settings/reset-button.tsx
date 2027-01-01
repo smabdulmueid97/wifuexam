@@ -29,10 +29,8 @@ export function ResetButton() {
   }
   return (
     <div>
-      <h2 className="font-medium">Reset progress</h2>
-      <p className="mt-1 mb-3 text-sm muted">
-        Deletes all your exams, results and revision, so every question is new again.
-      </p>
+      <h2 className="mb-4 font-medium">Reset progress</h2>
+
       <button type="button" className="btn-light text-red-700" onClick={reset} disabled={busy}>
         {busy ? "Resetting…" : "Reset all progress"}
       </button>

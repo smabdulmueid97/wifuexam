@@ -80,12 +80,15 @@ export async function explainQuestion(id: string): Promise<{ text?: string; erro
   if (data.explanation) return { text: data.explanation };
   try {
     const text = await explainWithGemini(key, data);
-    const saved = await supabase.rpc("wifu_save_explanation", {
-      p_request: data.request,
+    // If somebody else's explanation was saved first, everybody gets that one.
+    const saved = await supabase.rpc("wifu_share_explanation", {
+      p_question: id,
+      p_version: data.version,
       p_text: text,
+      p_secret: process.env.EXPLANATION_SECRET ?? "",
     });
-    if (saved.error) console.error("wifu_save_explanation failed", saved.error.message);
-    return { text };
+    if (saved.error) console.error("wifu_share_explanation failed", saved.error.message);
+    return { text: saved.data ?? text };
   } catch (e) {
     console.error("Explanation failed", e);
     if (e instanceof GeminiError) return { error: e.reason };

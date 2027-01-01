@@ -16,6 +16,7 @@ interface Revision {
     source: string;
     also_in: string[];
     review_note: string;
+    explanation: string | null;
     answer: number | null;
     times_correct: number;
     times_wrong: number;
@@ -45,9 +46,6 @@ export default async function RevisionPage({
   return (
     <>
       <h1 className="text-2xl font-semibold">Revision</h1>
-      <p className="mt-2 muted">
-        For study: the questions from your exams, with the right answers.
-      </p>
 
       <nav aria-label="Revision" className="mt-8 mb-6 flex gap-6 border-b border-neutral-200">
         {(Object.keys(TABS) as Tab[]).map((key) => (
@@ -82,6 +80,7 @@ export default async function RevisionPage({
               source={q.source}
               alsoIn={q.also_in}
               reviewNote={q.review_note}
+              explanation={q.explanation}
               note={[
                 q.times_wrong > 0 && `Wrong ${times(q.times_wrong)}`,
                 q.times_correct > 0 && `Right ${times(q.times_correct)}`,

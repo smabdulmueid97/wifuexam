@@ -31,9 +31,6 @@ export function SettingsForm({ unseen, initial }: { unseen: Unseen; initial: Exa
           disabled={(key) => unseenIn(unseen, key) === 0}
           columns="grid-cols-2 sm:grid-cols-3"
         />
-        <p className="mt-3 text-sm muted">
-          Questions left. A question never comes twice, unless you retake an exam.
-        </p>
       </div>
       <Choices
         legend={isLanguage(subject) ? "Level" : "Year"}

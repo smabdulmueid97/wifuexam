@@ -77,6 +77,8 @@ export interface Exam {
     source: string;
     also_in: string[];
     review_note: string;
+    /** Null until somebody asked for one, and during the exam. */
+    explanation: string | null;
     correct_index: number | null;
   }[];
 }

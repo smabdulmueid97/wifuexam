@@ -11,10 +11,9 @@ export default async function Settings() {
   const { data, error } = await supabase.rpc("wifu_parts");
   throwDbError(error);
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <div>
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="mt-1 muted">Saved on this device as you change them.</p>
       </div>
       <SettingsForm
         unseen={(data ?? {}) as Unseen}

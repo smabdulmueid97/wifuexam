@@ -205,6 +205,7 @@ describe("subjects, retakes and revision", () => {
     stem: string;
     source: string;
     also_in: string[];
+    explanation: string | null;
   }
   const questions = async (user: string, id: string) =>
     (
@@ -353,7 +354,7 @@ describe("subjects, retakes and revision", () => {
     const fresh = await createUser(db, "kim@example.com");
     const explain = async (who: string, q: string) =>
       (
-        await as<{ e: { request?: string; explanation?: string; correct_index?: number } }>(
+        await as<{ e: { version?: string; explanation?: string; correct_index?: number } }>(
           db,
           who,
           `select public.wifu_explain($1) as e`,
@@ -367,10 +368,34 @@ describe("subjects, retakes and revision", () => {
     await expect(explain(bob, one!)).rejects.toThrow(/question_not_found/);
     const asked = await explain(fresh, one!);
     expect(asked.correct_index).toBe(1);
-    const save = (who: string, text: string) =>
-      as(db, who, `select public.wifu_save_explanation($1, $2)`, [asked.request, text]);
-    await save(bob, "not yours");
-    await save(fresh, "Because.");
+    await db.query(
+      `insert into public.wifu_server_key (hash) values (encode(sha256('server'), 'hex'))`,
+    );
+    const save = async (text: string, secret: string) =>
+      (
+        await as<{ t: string }>(
+          db,
+          fresh,
+          `select public.wifu_share_explanation($1, $2, $3, $4) as t`,
+          [one, asked.version, text, secret],
+        )
+      )[0]!.t;
+    await expect(save("fake", "guess")).rejects.toThrow(/forbidden/);
+    await expect(save("fake", "")).rejects.toThrow(/forbidden/);
+    expect(await save("Because.", "server")).toBe("Because.");
+    expect(await save("Too late.", "server")).toBe("Because."); // One per question.
+    expect(await explain(fresh, one!)).toEqual({ explanation: "Because." });
+
+    // Another user gets the same one, without asking the AI, but only after the exam.
+    const other = await createUser(db, "lee@example.com");
+    const theirs = await begin(other, { subject: "math" });
+    const seen = async () =>
+      (await questions(other, theirs)).find((q) => q.id === one)?.explanation ?? null;
+    expect(await seen()).toBeNull();
+    await submit(other, theirs, 0);
+    expect(await seen()).toBe("Because.");
+    // A reset clears the user's progress, not the explanation.
+    await as(db, other, `select public.wifu_reset()`);
     expect(await explain(fresh, one!)).toEqual({ explanation: "Because." });
     for (let i = 0; i < 99; i++) await explain(fresh, two!);
     await expect(explain(fresh, two!)).rejects.toThrow(/daily_limit/);
@@ -388,5 +413,93 @@ describe("subjects, retakes and revision", () => {
     ]) {
       await expect(as(db, user, `select public.${internal}`)).rejects.toThrow(/denied/);
     }
+  });
+});
+
+describe("adding questions", () => {
+  const upload = "11111111-1111-4111-8111-111111111111";
+  const send = async (who: string, rows: unknown[]) =>
+    (
+      await as<{ n: number }>(db, who, `select public.wifu_upload_rows($1, $2) as n`, [
+        upload,
+        JSON.stringify(rows),
+      ])
+    )[0]!.n;
+  const finish = async (who: string, expected: number) =>
+    (
+      await as<{ r: { subject: string; part: string; n: number }[] }>(
+        db,
+        who,
+        `select public.wifu_upload_finish($1, $2) as r`,
+        [upload, expected],
+      )
+    )[0]!.r;
+  const add = async (who: string, rows: unknown[]) => {
+    const duplicates = await send(who, rows);
+    return { added: await finish(who, rows.length - duplicates), duplicates };
+  };
+  const clear = (who: string) => as(db, who, `select public.wifu_upload_clear()`);
+  const base = { subject: "science", options: ["w", "x", "y", "z"], year: 2026 };
+  const q = (key: string, extra = {}) => row(1, { ...base, stem: key, import_key: key, ...extra });
+  const word = (key: string, options: string[]) =>
+    q(key, {
+      subject: "german",
+      exam_name: "German C2",
+      organisation: "",
+      year: null,
+      stem: "What does “Eimer” mean?",
+      options,
+    });
+
+  it("is for admins only", async () => {
+    await expect(send(alice, [q("S1")])).rejects.toThrow(/forbidden/);
+    await expect(finish(alice, 0)).rejects.toThrow(/forbidden/);
+    await expect(clear(alice)).rejects.toThrow(/forbidden/);
+  });
+
+  it("shows a file only when all of it is in", async () => {
+    const statuses = async () =>
+      (
+        await db.query<{ status: string }>(
+          `select status from public.wifu_questions where stem like 'Half %'`,
+        )
+      ).rows.map((r) => r.status);
+    const before = (await db.query(`select 1 from public.wifu_questions`)).rows.length;
+    await send(admin, [q("Half 1"), q("Half 2")]);
+    expect(await statuses()).toEqual(["review", "review"]); // Hidden.
+    await expect(finish(admin, 3)).rejects.toThrow(/incomplete_upload/);
+    expect(await statuses()).toEqual(["review", "review"]);
+    await clear(admin);
+    expect((await db.query(`select 1 from public.wifu_questions`)).rows).toHaveLength(before);
+    // Uploading the file again is not blocked by the first try.
+    expect((await add(admin, [q("Half 1"), q("Half 2")])).duplicates).toBe(0);
+    await clear(admin);
+    expect(await statuses()).toEqual(["live", "live"]);
+  });
+
+  it("puts each question in its place and skips every kind of duplicate", async () => {
+    expect(
+      await add(admin, [
+        q("Light is?"),
+        q("light  is", { import_key: "k2" }), // Only spaces, case and "?" differ.
+        q("Light is?", { import_key: "k3", options: ["z", "w", "x", "y"], correct_index: 0 }), // Other order and answer.
+        q("Light is?", { import_key: "k4", options: ["1", "2", "3", "4"] }), // Another question.
+        word("g1", ["bucket", "b", "c", "d"]),
+        word("g2", ["e", "pail", "g", "h"]), // The same word.
+      ]),
+    ).toEqual({
+      added: [
+        { subject: "german", part: "German C2", n: 1 },
+        { subject: "science", part: "2026", n: 2 },
+      ],
+      duplicates: 3,
+    });
+    // The same place in a paper: never changed, even with other text.
+    expect(await add(admin, [q("Changed", { import_key: "Light is?" })])).toEqual({
+      added: [],
+      duplicates: 1,
+    });
+    const { rows } = await db.query(`select 1 from public.wifu_questions where stem = 'Changed'`);
+    expect(rows).toHaveLength(0);
   });
 });

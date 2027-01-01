@@ -13,6 +13,7 @@ export function ReviewedQuestion(props: {
   source: string;
   alsoIn: string[];
   reviewNote: string;
+  explanation: string | null;
   note?: string;
 }) {
   const { correct, mine } = props;
@@ -57,7 +58,7 @@ export function ReviewedQuestion(props: {
         <p className="mt-1 px-4 text-xs text-red-700">Note: {props.reviewNote}</p>
       )}
       {props.note && <p className="mt-1 px-4 text-xs muted">{props.note}</p>}
-      <ExplainButton questionId={props.id} />
+      <ExplainButton questionId={props.id} saved={props.explanation} />
     </li>
   );
 }
