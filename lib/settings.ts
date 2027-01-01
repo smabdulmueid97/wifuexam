@@ -1,10 +1,12 @@
-import { MARKS, NEGATIVE_MARKS, SUBJECT_CHOICES, type SubjectChoice } from "@/lib/exam";
+import { isLanguage, MARKS, NEGATIVE_MARKS, SUBJECT_CHOICES, type SubjectChoice } from "@/lib/exam";
 
 /** Exam settings, kept in a cookie on the user's device. */
 export const SETTINGS_COOKIE = "exam_settings";
 
 export interface ExamSettings {
   subject: SubjectChoice;
+  /** A level ("HSK 1", "German A1") or a year ("2021", "none"). "" is all of them. */
+  part: string;
   marks: number;
   negative: number;
 }
@@ -20,9 +22,15 @@ export function parseSettings(json: string | undefined): ExamSettings {
   }
   const oneOf = (options: readonly number[], key: string, fallback: number) =>
     options.includes(raw[key] as number) ? (raw[key] as number) : fallback;
-  const subject = typeof raw.subject === "string" ? raw.subject : "";
+  const saved = typeof raw.subject === "string" ? raw.subject : "";
+  const subject = Object.hasOwn(SUBJECT_CHOICES, saved) ? (saved as SubjectChoice) : "all";
+  const part = typeof raw.part === "string" ? raw.part : "";
+  const valid = isLanguage(subject)
+    ? (subject === "german" ? /^German [ABC][12]$/ : /^HSK [1-6]$/).test(part)
+    : /^(\d{4}|none)$/.test(part);
   return {
-    subject: Object.hasOwn(SUBJECT_CHOICES, subject) ? (subject as SubjectChoice) : "all",
+    subject,
+    part: valid ? part : "",
     marks: oneOf(MARKS, "marks", 10),
     negative: oneOf(NEGATIVE_MARKS, "negative", 0),
   };

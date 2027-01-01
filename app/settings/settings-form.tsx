@@ -3,8 +3,11 @@
 import { Choices } from "@/components/choices";
 import { useSettings } from "@/components/use-settings";
 import {
+  isLanguage,
   MARKS,
   NEGATIVE_MARKS,
+  partLabel,
+  partsIn,
   SUBJECT_CHOICES,
   unseenIn,
   type SubjectChoice,
@@ -13,7 +16,8 @@ import {
 import type { ExamSettings } from "@/lib/settings";
 
 export function SettingsForm({ unseen, initial }: { unseen: Unseen; initial: ExamSettings }) {
-  const [{ subject, marks, negative }, update] = useSettings(initial);
+  const [{ subject, part, marks, negative }, update] = useSettings(initial);
+  const count = (n: number) => n.toLocaleString("en");
   return (
     <>
       <div>
@@ -22,8 +26,8 @@ export function SettingsForm({ unseen, initial }: { unseen: Unseen; initial: Exa
           name="subject"
           options={Object.keys(SUBJECT_CHOICES) as SubjectChoice[]}
           value={subject}
-          onChange={(subject) => update({ subject })}
-          label={(key) => `${SUBJECT_CHOICES[key]} (${unseenIn(unseen, key).toLocaleString("en")})`}
+          onChange={(subject) => update({ subject, part: "" })}
+          label={(key) => `${SUBJECT_CHOICES[key]} (${count(unseenIn(unseen, key))})`}
           disabled={(key) => unseenIn(unseen, key) === 0}
           columns="grid-cols-2 sm:grid-cols-3"
         />
@@ -31,6 +35,22 @@ export function SettingsForm({ unseen, initial }: { unseen: Unseen; initial: Exa
           Questions left. A question never comes twice, unless you retake an exam.
         </p>
       </div>
+      <Choices
+        legend={isLanguage(subject) ? "Level" : "Year"}
+        name="part"
+        options={["", ...partsIn(unseen, subject)]}
+        value={part}
+        onChange={(part) => update({ part })}
+        label={(key) =>
+          key === ""
+            ? isLanguage(subject)
+              ? "All levels"
+              : "All years"
+            : `${partLabel(key)} (${count(unseenIn(unseen, subject, key))})`
+        }
+        disabled={(key) => unseenIn(unseen, subject, key) === 0}
+        columns="grid-cols-2 sm:grid-cols-4"
+      />
       <Choices
         legend="Marks"
         name="marks"

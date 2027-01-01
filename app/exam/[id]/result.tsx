@@ -55,6 +55,7 @@ export function Result({ exam }: { exam: Exam }) {
           return (
             <ReviewedQuestion
               key={q.id}
+              id={q.id}
               number={i + 1}
               stem={q.stem}
               options={q.options}

@@ -73,6 +73,7 @@ export default async function RevisionPage({
           {questions.map((q, i) => (
             <ReviewedQuestion
               key={q.id}
+              id={q.id}
               number={(page - 1) * PAGE_SIZE + i + 1}
               stem={q.stem}
               options={q.options}

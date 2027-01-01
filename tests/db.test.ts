@@ -51,14 +51,15 @@ interface Setup {
   subject?: string;
   marks?: number;
   negative?: number | null;
+  part?: string;
 }
 
 async function begin(user: string | null, s: Setup): Promise<string> {
   const [res] = await as<{ id: string }>(
     db,
     user,
-    `select public.wifu_start_exam($1, $2, $3) as id`,
-    [s.subject ?? "all", s.marks ?? 10, s.negative === undefined ? 0 : s.negative],
+    `select public.wifu_start_exam($1, $2, $3, $4) as id`,
+    [s.subject ?? "all", s.marks ?? 10, s.negative === undefined ? 0 : s.negative, s.part ?? ""],
   );
   return res!.id;
 }
@@ -218,7 +219,13 @@ describe("subjects, retakes and revision", () => {
   const retake = async (user: string, id: string) =>
     (await as<{ id: string }>(db, user, `select public.wifu_retake_exam($1) as id`, [id]))[0]!.id;
   const left = async (user: string | null) =>
-    (await as<{ s: Record<string, number> }>(db, user, `select public.wifu_subjects() as s`))[0]!.s;
+    (
+      await as<{ s: Record<string, Record<string, number>> }>(
+        db,
+        user,
+        `select public.wifu_parts() as s`,
+      )
+    )[0]!.s;
   const revision = async (user: string, result: string) =>
     (
       await as<{
@@ -260,7 +267,11 @@ describe("subjects, retakes and revision", () => {
     const all = await questions(fresh, await begin(fresh, { marks: 100 }));
     expect(all.some((q) => q.stem.startsWith("Sum"))).toBe(true);
     expect(all.some((q) => q.stem.startsWith("Wort"))).toBe(false);
-    expect(await left(null)).toMatchObject({ math: 6, german: 4, bangla: 25 });
+    expect(await left(null)).toMatchObject({
+      math: { "": 6, "2025": 6 },
+      german: { "": 4, "German A1": 2, "German A2": 1, "German B1": 1 },
+      bangla: { "": 25 },
+    });
   });
 
   it("never put two copies of a question in one exam, and name the other papers", async () => {
@@ -285,7 +296,7 @@ describe("subjects, retakes and revision", () => {
     const b = await submit(user, second, 1);
     expect([a.length, b.length]).toEqual([2, 4]);
     expect(new Set([...a, ...b].map((s) => s.toLowerCase().replace(/[\s?]/g, ""))).size).toBe(6);
-    expect((await left(user)).math).toBeUndefined();
+    expect((await left(user)).math).toEqual({ "": 0, "2025": 0 });
     await expect(begin(user, { subject: "math" })).rejects.toThrow(/not_enough_questions/);
     expect((await revision(user, "wrong")).counts).toEqual({ wrong: 2, correct: 4, skipped: 0 });
 
@@ -294,6 +305,77 @@ describe("subjects, retakes and revision", () => {
     expect(again).not.toBe(first);
     expect(await submit(user, again, 1)).toEqual(a);
     expect((await revision(user, "correct")).counts).toEqual({ wrong: 0, correct: 6, skipped: 0 });
+  });
+
+  it("can be limited to one level or year", async () => {
+    const fresh = await createUser(db, "hal@example.com");
+    const b1 = await begin(fresh, { subject: "german", part: "German B1" });
+    expect((await questions(fresh, b1)).map((q) => q.source)).toEqual(["German B1"]);
+    expect((await left(fresh)).german).toMatchObject({ "": 3, "German B1": 0 });
+    expect(
+      await questions(fresh, await begin(fresh, { part: "2025", subject: "math" })),
+    ).toHaveLength(6);
+    await expect(begin(fresh, { part: "1999" })).rejects.toThrow(/not_enough_questions/);
+  });
+
+  it("bring their questions back when deleted, but keep what other exams say", async () => {
+    const fresh = await createUser(db, "ida@example.com");
+    const remove = (who: string, id: string) =>
+      as(db, who, `select public.wifu_delete_exam($1)`, [id]);
+    const first = await begin(fresh, { subject: "math", marks: 2 });
+    await submit(fresh, first, 0);
+    const again = await retake(fresh, first);
+    await submit(fresh, again, 1);
+    const other = await begin(fresh, { subject: "math", marks: 3 });
+    await submit(fresh, other, 0);
+
+    await expect(remove(bob, first)).rejects.toThrow(/exam_not_found/);
+    await remove(fresh, again);
+    expect((await revision(fresh, "wrong")).counts).toEqual({ wrong: 5, correct: 0, skipped: 0 });
+    expect((await left(fresh)).math![""]).toBe(1);
+    await remove(fresh, first);
+    expect((await revision(fresh, "wrong")).counts).toEqual({ wrong: 3, correct: 0, skipped: 0 });
+    expect((await left(fresh)).math![""]).toBe(3);
+  });
+
+  it("are all cleared by a reset, for that user only", async () => {
+    const before = (await revision(user, "correct")).counts;
+    const fresh = await createUser(db, "jo@example.com");
+    await submit(fresh, await begin(fresh, { subject: "math" }), 1);
+    await as(db, fresh, `select public.wifu_reset()`);
+    expect((await left(fresh)).math![""]).toBe(6);
+    expect((await revision(fresh, "correct")).counts.correct).toBe(0);
+    expect((await revision(user, "correct")).counts).toEqual(before);
+    await expect(as(db, null, `select public.wifu_reset()`)).rejects.toThrow(/denied/);
+  });
+
+  it("are explained only after the exam, once per question and within a daily limit", async () => {
+    const fresh = await createUser(db, "kim@example.com");
+    const explain = async (who: string, q: string) =>
+      (
+        await as<{ e: { request?: string; explanation?: string; correct_index?: number } }>(
+          db,
+          who,
+          `select public.wifu_explain($1) as e`,
+          [q],
+        )
+      )[0]!.e;
+    const id = await begin(fresh, { subject: "math", marks: 2 });
+    const [one, two] = (await questions(fresh, id)).map((q) => q.id);
+    await expect(explain(fresh, one!)).rejects.toThrow(/question_not_found/);
+    await submit(fresh, id, 1);
+    await expect(explain(bob, one!)).rejects.toThrow(/question_not_found/);
+    const asked = await explain(fresh, one!);
+    expect(asked.correct_index).toBe(1);
+    const save = (who: string, text: string) =>
+      as(db, who, `select public.wifu_save_explanation($1, $2)`, [asked.request, text]);
+    await save(bob, "not yours");
+    await save(fresh, "Because.");
+    expect(await explain(fresh, one!)).toEqual({ explanation: "Because." });
+    for (let i = 0; i < 99; i++) await explain(fresh, two!);
+    await expect(explain(fresh, two!)).rejects.toThrow(/daily_limit/);
+    expect(await explain(fresh, one!)).toEqual({ explanation: "Because." });
+    await expect(as(db, fresh, `select * from public.wifu_explanations`)).rejects.toThrow(/denied/);
   });
 
   it("are private to each user", async () => {

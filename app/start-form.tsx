@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { startExam } from "@/app/actions";
 import { useSettings } from "@/components/use-settings";
-import { SUBJECT_CHOICES, unseenIn, type Unseen } from "@/lib/exam";
+import { partLabel, SUBJECT_CHOICES, unseenIn, type Unseen } from "@/lib/exam";
 import type { ExamSettings } from "@/lib/settings";
 
 export function StartForm({ unseen, initial }: { unseen: Unseen; initial: ExamSettings }) {
   const [state, action, busy] = useActionState(startExam, { error: null });
   const [settings] = useSettings(initial);
-  const available = unseenIn(unseen, settings.subject);
+  const available = unseenIn(unseen, settings.subject, settings.part);
   const marks = Math.min(settings.marks, available);
 
   return (
@@ -20,9 +20,11 @@ export function StartForm({ unseen, initial }: { unseen: Unseen; initial: ExamSe
       </h1>
       <p className="mt-2 muted">
         {SUBJECT_CHOICES[settings.subject]}
+        {settings.part && ` · ${partLabel(settings.part)}`}
         {available > 0 && ` · ${marks} marks`}
       </p>
       <input type="hidden" name="subject" value={settings.subject} />
+      <input type="hidden" name="part" value={settings.part} />
       <input type="hidden" name="marks" value={marks} />
       <input type="hidden" name="negative" value={settings.negative} />
       {state.error && (
@@ -32,7 +34,7 @@ export function StartForm({ unseen, initial }: { unseen: Unseen; initial: ExamSe
       )}
       {available === 0 ? (
         <Link href="/settings" className="mt-6 btn">
-          Choose another subject
+          Change settings
         </Link>
       ) : (
         <button className="mt-6 btn min-w-40" disabled={busy}>

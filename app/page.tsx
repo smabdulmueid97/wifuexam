@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { RetakeButton } from "@/components/retake-button";
+import { ExamMenu } from "@/components/exam-menu";
 import { examTitle, formatScore, type SubjectChoice, type Unseen } from "@/lib/exam";
 import { parseSettings, SETTINGS_COOKIE } from "@/lib/settings";
 import { getSession, throwDbError } from "@/lib/supabase";
@@ -28,7 +28,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 export default async function Home() {
   const { supabase, userId } = await getSession();
   const [subjects, attempts] = await Promise.all([
-    supabase.rpc("wifu_subjects"),
+    supabase.rpc("wifu_parts"),
     userId
       ? supabase
           .from("wifu_attempts")
@@ -41,7 +41,7 @@ export default async function Home() {
   throwDbError(subjects.error);
   throwDbError(attempts?.error ?? null);
   const unseen = (subjects.data ?? {}) as Unseen;
-  const total = Object.values(unseen).reduce((sum, n) => sum + n, 0);
+  const total = Object.values(unseen).reduce((sum, parts) => sum + (parts[""] ?? 0), 0);
   const past = (attempts?.data ?? []) as PastExam[];
 
   return (
@@ -76,7 +76,7 @@ export default async function Home() {
           <h2 className="mb-2 font-medium">Your exams</h2>
           <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
             {past.map((e) => (
-              <li key={e.id} className="flex items-center gap-4 py-2">
+              <li key={e.id} className="flex items-center gap-2 py-1">
                 <Link href={`/exam/${e.id}`} className="flex flex-1 gap-4 py-1 hover:underline">
                   <span className="flex-1">{examTitle(e)}</span>
                   <span className="muted">{dateFormat.format(new Date(e.started_at))}</span>
@@ -84,9 +84,7 @@ export default async function Home() {
                     {e.submitted_at ? `${formatScore(e.score)} / ${e.marks}` : "Continue"}
                   </span>
                 </Link>
-                <div className="w-24 text-right">
-                  {e.submitted_at && <RetakeButton id={e.id} />}
-                </div>
+                <ExamMenu id={e.id} title={examTitle(e)} finished={e.submitted_at !== null} />
               </li>
             ))}
           </ul>

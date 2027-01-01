@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { submitExam } from "@/app/actions";
+import { SpeakButton } from "@/components/speak-button";
 import { clock, examTitle, hasBangla, optionLetter, type Exam } from "@/lib/exam";
 
 export function TakeExam({ exam }: { exam: Exam }) {
@@ -89,8 +90,17 @@ export function TakeExam({ exam }: { exam: Exam }) {
           return (
             <li key={q.id}>
               <fieldset disabled={sending || left === 0}>
-                <legend className="mb-3 font-medium whitespace-pre-line">
-                  {i + 1}. {q.stem}
+                <legend className="mb-3 w-full font-medium whitespace-pre-line">
+                  <span className="flex items-start gap-3">
+                    <span className="flex-1">
+                      {i + 1}. {q.stem}
+                    </span>
+                    <SpeakButton
+                      text={q.stem}
+                      german={q.source.startsWith("German ")}
+                      label="Read the question aloud"
+                    />
+                  </span>
                   <span className="mt-1 block text-xs font-normal muted">{q.source}</span>
                   {q.review_note && (
                     <span className="mt-1 block text-xs font-normal text-red-700">
@@ -100,20 +110,23 @@ export function TakeExam({ exam }: { exam: Exam }) {
                 </legend>
                 <div className="space-y-2">
                   {q.options.map((option, o) => (
-                    <label
-                      key={o}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-neutral-200 px-4 py-2 hover:border-neutral-900 has-checked:border-neutral-900 has-checked:bg-neutral-100 has-focus-visible:outline-2"
-                    >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        checked={answers[q.id] === o}
-                        onChange={() => choose(q.id, o)}
-                        className="size-4 shrink-0 accent-neutral-900"
+                    <div key={o} className="flex items-center gap-1">
+                      <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 rounded-lg border border-neutral-200 px-4 py-2 hover:border-neutral-900 has-checked:border-neutral-900 has-checked:bg-neutral-100 has-focus-visible:outline-2">
+                        <input
+                          type="radio"
+                          name={q.id}
+                          checked={answers[q.id] === o}
+                          onChange={() => choose(q.id, o)}
+                          className="size-4 shrink-0 accent-neutral-900"
+                        />
+                        <span className="muted">{optionLetter(o, bangla)}</span>
+                        <span>{option}</span>
+                      </label>
+                      <SpeakButton
+                        text={option}
+                        label={`Read option ${optionLetter(o, bangla)} aloud`}
                       />
-                      <span className="muted">{optionLetter(o, bangla)}</span>
-                      <span>{option}</span>
-                    </label>
+                    </div>
                   ))}
                 </div>
               </fieldset>
