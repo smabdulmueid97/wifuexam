@@ -47,10 +47,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-        Practise for BCS and job exams
+        Take mock exams with wifuexam
       </h1>
       <p className="mt-3 text-lg muted">
-        Real questions from past papers. Pick your marks, take the exam, see your mistakes.
+        Pick your marks, take the exam, see your mistakes.
       </p>
 
       {userId ? (

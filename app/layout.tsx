@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { SITE_NAME } from "@/lib/config";
 import { getSession } from "@/lib/supabase";
 import "@fontsource-variable/inter";
@@ -13,11 +14,17 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.svg" },
 };
 
+/** Runs before first paint so dark mode does not flash white. */
+const THEME_SCRIPT = `try{var t=localStorage.getItem("theme")}catch(e){}if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { supabase, userId } = await getSession();
   const isAdmin = userId ? (await supabase.rpc("is_admin")).data === true : false;
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <div className="flex min-h-dvh flex-col">
           <header className="page flex h-16 items-center gap-5 text-sm">
@@ -44,10 +51,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 Sign in
               </Link>
             )}
+            <ThemeToggle />
           </header>
           <main className="page flex-1 py-8 sm:py-12">{children}</main>
           <footer className="page py-8 text-sm muted">
-            Not affiliated with BPSC or any government body.{" "}
+            All rights reserved Nemonit 2027.{" "}
             <Link href="/privacy" className="link">
               Privacy
             </Link>

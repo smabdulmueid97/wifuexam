@@ -1,34 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getSupabase, requireUser, safeNext } from "@/lib/supabase";
+import { requireUser } from "@/lib/supabase";
 
 export interface FormState {
   error: string | null;
-}
-
-export async function signIn(_: FormState, form: FormData): Promise<FormState> {
-  const email = String(form.get("email") ?? "").trim();
-  const password = String(form.get("password") ?? "");
-  const creating = form.get("mode") === "create";
-  if (!email || !password) return { error: "Enter your email and password." };
-  const { auth } = await getSupabase();
-  const { data, error } = creating
-    ? await auth.signUp({ email, password })
-    : await auth.signInWithPassword({ email, password });
-  if (error) {
-    console.error("Sign-in failed", error.code);
-    const known: Record<string, string> = {
-      invalid_credentials: "Wrong email or password.",
-      user_already_exists: "That email already has an account. Sign in instead.",
-      email_exists: "That email already has an account. Sign in instead.",
-      weak_password: "Choose a longer password.",
-      email_address_invalid: "That email address is not valid.",
-    };
-    return { error: known[error.code ?? ""] ?? "That did not work. Please try again." };
-  }
-  if (!data.session) return { error: "Check your email to confirm your account, then sign in." };
-  redirect(safeNext(form.get("next")));
 }
 
 export async function startExam(_: FormState, form: FormData): Promise<FormState> {
