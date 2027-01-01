@@ -1,50 +1,23 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/app/actions";
 import type { ImportRow } from "@/lib/csv";
-import { requireAdmin, throwDbError } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/supabase";
 
-const schema = z.object({
-  stem: z.string().trim().min(1).max(4000),
-  options: z.array(z.string().trim().min(1).max(1000)).length(4),
-  correct_index: z.coerce.number().int().min(0).max(3),
-  exam_type: z.enum(["bcs", "other"]),
-  organisation: z.string().trim().max(200),
-  exam_name: z.string().trim().max(200),
-  year: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1950).max(2100)]),
-});
-
-export async function saveQuestion(id: string, _: FormState, form: FormData): Promise<FormState> {
+/** Deletes up to one page of questions. */
+export async function deleteQuestions(ids: string[]): Promise<FormState> {
   const supabase = await requireAdmin();
-  const parsed = schema.safeParse({
-    stem: form.get("stem"),
-    options: form.getAll("option"),
-    correct_index: form.get("correct") ?? undefined,
-    exam_type: form.get("exam_type"),
-    organisation: form.get("organisation"),
-    exam_name: form.get("exam_name"),
-    year: form.get("year"),
-  });
-  if (!parsed.success) {
-    return { error: "Fill in the question and all four options, and mark the right one." };
+  const parsed = z.array(z.uuid()).min(1).max(100).safeParse(ids);
+  if (!parsed.success) return { error: "Choose the questions to delete." };
+  const { error } = await supabase.from("wifu_questions").delete().in("id", parsed.data);
+  if (error) {
+    console.error("Deleting questions failed", error.code, error.message);
+    return { error: "The questions could not be deleted. Please try again." };
   }
-  const before = await supabase.from("wifu_questions").select("status").eq("id", id).single();
-  throwDbError(before.error);
-  const { error } = await supabase
-    .from("wifu_questions")
-    .update({ ...parsed.data, status: "live", review_note: "", edited: true })
-    .eq("id", id);
-  throwDbError(error);
-  redirect(before.data?.status === "review" ? "/admin?status=review" : "/admin");
-}
-
-export async function deleteQuestion(id: string, _: FormState): Promise<FormState> {
-  const supabase = await requireAdmin();
-  const { error } = await supabase.from("wifu_questions").delete().eq("id", id);
-  throwDbError(error);
-  redirect("/admin");
+  revalidatePath("/admin");
+  return { error: null };
 }
 
 const rowSchema = z.object({

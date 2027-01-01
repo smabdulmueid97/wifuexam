@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { AdminNav } from "@/components/admin-nav";
 import { requireAdmin, throwDbError } from "@/lib/supabase";
+import { QuestionList } from "./question-list";
+import { UploadForm } from "./upload-form";
 
 const PAGE_SIZE = 50;
 
@@ -61,8 +62,9 @@ export default async function Questions({
     `?${new URLSearchParams({ status: filters.status, type: filters.type, q: filters.q, page: String(page) })}`;
   return (
     <>
-      <h1 className="sr-only">Questions</h1>
-      <AdminNav />
+      <h1 className="sr-only">Admin</h1>
+      <UploadForm />
+      <h2 className="mt-12 mb-4 text-xl font-semibold">Questions</h2>
       <form className="grid gap-2 sm:grid-cols-[12rem_10rem_1fr_auto]" key={href(0)}>
         <select name="status" aria-label="Status" defaultValue={filters.status} className="input">
           <option value="live">In exams ({live})</option>
@@ -86,31 +88,18 @@ export default async function Questions({
 
       {questions.length === 0 ? (
         <p className="py-16 text-center muted">
-          {live + review === 0 ? (
-            <>
-              No questions yet.{" "}
-              <Link href="/admin/upload" className="link">
-                Upload a CSV
-              </Link>
-            </>
-          ) : (
-            "Nothing matches."
-          )}
+          {live + review === 0 ? "No questions yet. Upload a CSV above." : "Nothing matches."}
         </p>
       ) : (
-        <ul className="mt-6 divide-y divide-neutral-200">
-          {questions.map((q) => (
-            <li key={q.id}>
-              <Link href={`/admin/questions/${q.id}`} className="group block py-3">
-                <span className="line-clamp-2 group-hover:underline">{q.stem}</span>
-                <span className="mt-1 block text-sm muted">
-                  {[q.organisation, q.exam_name, q.year].filter(Boolean).join(" · ")}
-                  {q.review_note && <span className="text-red-700"> ({q.review_note})</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <QuestionList
+          key={href(filters.page)}
+          questions={questions.map((q) => ({
+            id: q.id,
+            stem: q.stem,
+            source: [q.organisation, q.exam_name, q.year].filter(Boolean).join(" · "),
+            review_note: q.review_note,
+          }))}
+        />
       )}
 
       {pages > 1 && (

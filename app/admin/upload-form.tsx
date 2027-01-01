@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { importRows, type Saved } from "@/app/admin/actions";
-import { AdminNav } from "@/components/admin-nav";
 import { parseQuestions, REQUIRED_COLUMNS, type ImportRow } from "@/lib/csv";
 
 const BATCH = 250;
 const KEYS = ["added", "updated", "kept"] as const;
 
 export function UploadForm() {
+  const router = useRouter();
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,12 +52,12 @@ export function UploadForm() {
     }
     setResult(error ? { saved: null, error } : { saved: total, error: null });
     setBusy(false);
+    router.refresh(); // Shows the new questions in the list below.
   }
 
   return (
     <>
-      <AdminNav />
-      <h1 className="text-xl font-semibold">Upload CSV</h1>
+      <h2 className="text-xl font-semibold">Upload CSV</h2>
       <p className="mt-2 muted">
         Upload the same file again after correcting it: questions are updated, not duplicated.
       </p>
@@ -84,7 +85,8 @@ export function UploadForm() {
           </p>
           {review > 0 && (
             <p className="mt-1 muted">
-              {review.toLocaleString("en")} need fixing and will stay out of exams until you do.
+              {review.toLocaleString("en")} need fixing and will stay out of exams until you correct
+              the CSV and upload it again.
             </p>
           )}
           <button type="button" className="mt-4 btn" onClick={() => void upload()} disabled={busy}>
@@ -104,12 +106,12 @@ export function UploadForm() {
             `, ${result.saved.kept} left alone because you edited them here`}
           .{" "}
           <Link href={review > 0 ? "/admin?status=review" : "/admin"} className="link">
-            {review > 0 ? "Fix questions" : "See questions"}
+            {review > 0 ? "See what needs fixing" : "See questions"}
           </Link>
         </p>
       )}
 
-      <details className="mt-12 text-sm">
+      <details className="mt-6 text-sm">
         <summary className="link">CSV columns</summary>
         <p className="mt-3 muted">
           Required: {REQUIRED_COLUMNS.join(", ")}. The answer is a, b, c or d.

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { examTitle, formatScore, POOLS, type ExamChoice, type Paper, type Pool } from "@/lib/exam";
+import { parseSettings, SETTINGS_COOKIE } from "@/lib/settings";
 import { getSession, throwDbError } from "@/lib/supabase";
 import { StartForm } from "./start-form";
 
@@ -49,14 +51,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
         Take mock exams with wifuexam
       </h1>
-      <p className="mt-3 text-lg muted">
-        Pick your marks, take the exam, see your mistakes.
-      </p>
+      {!userId && (
+        <p className="mt-3 text-lg muted">Pick your marks, take the exam, see your mistakes.</p>
+      )}
 
       {userId ? (
         <StartForm
           papers={(papers?.data ?? []) as Paper[]}
-          initialPool={pool && pool in POOLS ? (pool as Pool) : "mix"}
+          initial={parseSettings((await cookies()).get(SETTINGS_COOKIE)?.value)}
+          onlyPool={pool && Object.hasOwn(POOLS, pool) ? (pool as Pool) : null}
         />
       ) : (
         <div className="mt-8">
