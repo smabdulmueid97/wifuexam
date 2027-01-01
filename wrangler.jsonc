@@ -8,10 +8,12 @@
     "directory": "dist/client",
     "html_handling": "none",
     "not_found_handling": "none",
-    "binding": "ASSETS",
-    // Includes /_next/static, so worker/index.ts can stop missing files from being cached.
-    "run_worker_first": true
+    "binding": "ASSETS"
+    // Files are sent from the city nearest to the visitor, without the Worker. Only missing
+    // ones reach worker/index.ts, which stops them from being cached.
   },
+  // The database is in Tokyo, and a page asks it several things: run next to it.
+  "placement": { "region": "aws:ap-northeast-1" },
   "workers_dev": false,
   "routes": [{ "pattern": "wifuexam.nemonit.com", "custom_domain": true }],
   // Daily: keeps the free Supabase project from pausing.

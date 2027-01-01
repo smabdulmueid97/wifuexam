@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 
 export async function getSupabase() {
@@ -20,12 +21,12 @@ export async function getSupabase() {
   });
 }
 
-/** The Supabase client plus the signed-in user's id, or null for visitors. */
-export async function getSession() {
+/** The Supabase client plus the signed-in user's id, or null for visitors. Once per page view. */
+export const getSession = cache(async () => {
   const supabase = await getSupabase();
   const { data } = await supabase.auth.getClaims();
   return { supabase, userId: data?.claims?.sub ?? null };
-}
+});
 
 export async function requireUser(next: string) {
   const { supabase, userId } = await getSession();

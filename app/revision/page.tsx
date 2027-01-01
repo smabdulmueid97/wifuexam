@@ -95,6 +95,7 @@ export default async function RevisionPage({
           <Link
             key={key}
             href={href(key, 1)}
+            prefetch={false}
             aria-current={key === tab ? "page" : undefined}
             className={`-mb-px border-b-2 pb-3 ${
               key === tab
@@ -138,7 +139,7 @@ export default async function RevisionPage({
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-10 flex items-center justify-between text-sm">
           {page > 1 ? (
-            <Link href={href(tab, page - 1)} className="link">
+            <Link href={href(tab, page - 1)} prefetch={false} className="link">
               Previous
             </Link>
           ) : (
@@ -148,7 +149,7 @@ export default async function RevisionPage({
             Page {page} of {pages}
           </span>
           {page < pages ? (
-            <Link href={href(tab, page + 1)} className="link">
+            <Link href={href(tab, page + 1)} prefetch={false} className="link">
               Next
             </Link>
           ) : (
@@ -172,6 +173,7 @@ function Filter(props: {
           <Link
             key={item.key}
             href={item.href}
+            prefetch={false}
             scroll={false}
             aria-current={item.active ? "true" : undefined}
             className={`inline-flex min-h-11 items-center rounded-lg border px-4 py-2 ${

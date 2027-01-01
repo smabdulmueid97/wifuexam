@@ -1,0 +1,7 @@
+# This file replaces the one that vinext makes, so it needs the rule for the CSS and JS too.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The logos rarely change. After a day, browsers ask again in the background.
+/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

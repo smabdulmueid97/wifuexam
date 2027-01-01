@@ -319,6 +319,20 @@ describe("subjects, retakes and revision", () => {
     await expect(begin(fresh, { part: "1999" })).rejects.toThrow(/not_enough_questions/);
   });
 
+  it("are counted in every year they were asked, but once for the whole subject", async () => {
+    const science = (n: number, stem: string, year: number) =>
+      row(n, { subject: "science", stem, year, import_key: `sc-${n}` });
+    await upload(admin, [
+      science(1, "Light is fast", 2020),
+      science(2, "light is  fast?", 2021),
+      science(3, "Water is wet", 2021),
+    ]);
+    const fresh = await createUser(db, "ned@example.com");
+    expect((await left(fresh)).science).toEqual({ "": 2, "2020": 1, "2021": 2 });
+    await begin(fresh, { subject: "science", part: "2020" });
+    expect((await left(fresh)).science).toEqual({ "": 1, "2020": 0, "2021": 1 });
+  });
+
   it("can be revised by subject and level, showing only what was done", async () => {
     const fresh = await createUser(db, "max@example.com");
     const revise = async (subject: string, part: string) =>
