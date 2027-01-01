@@ -319,6 +319,31 @@ describe("subjects, retakes and revision", () => {
     await expect(begin(fresh, { part: "1999" })).rejects.toThrow(/not_enough_questions/);
   });
 
+  it("can be revised by subject and level, showing only what was done", async () => {
+    const fresh = await createUser(db, "max@example.com");
+    const revise = async (subject: string, part: string) =>
+      (
+        await as<{
+          r: { done: unknown; counts: { wrong: number }; questions: { source: string }[] };
+        }>(db, fresh, `select public.wifu_revision('wrong', 1, $1, $2) as r`, [subject, part])
+      )[0]!.r;
+    expect((await revise("", "")).done).toEqual({});
+    await submit(fresh, await begin(fresh, { subject: "german", marks: 3 }), 0);
+    await submit(fresh, await begin(fresh, { subject: "math", marks: 2 }), 0);
+
+    const all = await revise("", "");
+    expect(all.done).toEqual({
+      german: { "": 3, "German A1": 2, "German A2": 1 },
+      math: { "": 2, "2025": 2 },
+    });
+    expect(all.counts.wrong).toBe(5);
+    const a2 = await revise("german", "German A2");
+    expect(a2.questions.map((q) => q.source)).toEqual(["German A2"]);
+    expect(a2.counts.wrong).toBe(1);
+    expect(a2.done).toEqual(all.done); // The choices stay the same.
+    expect((await revise("math", "German A2")).questions).toEqual([]);
+  });
+
   it("bring their questions back when deleted, but keep what other exams say", async () => {
     const fresh = await createUser(db, "ida@example.com");
     const remove = (who: string, id: string) =>
